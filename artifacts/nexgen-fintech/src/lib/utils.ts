@@ -53,3 +53,18 @@ export function maskAccountNumber(acct?: string | null): string {
   if (s.length < 4) return "*".repeat(s.length);
   return "*".repeat(Math.max(s.length - 4, 4)) + s.slice(-4);
 }
+
+/**
+ * Opens an external URL in a new tab only if it uses an http(s) scheme,
+ * always applying noopener,noreferrer to prevent reverse tabnabbing.
+ */
+export function openSafeExternalUrl(rawUrl?: string | null): void {
+  if (!rawUrl) return;
+  try {
+    const parsed = new URL(rawUrl, window.location.origin);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return;
+    window.open(parsed.toString(), "_blank", "noopener,noreferrer");
+  } catch {
+    // Ignore malformed URLs
+  }
+}

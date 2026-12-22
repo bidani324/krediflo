@@ -23,29 +23,29 @@ import { eq, and } from "drizzle-orm";
 import { z } from "zod/v4";
 import { requireUserOrAdmin } from "../middleware/auth";
 import { MAX_FILE_BYTES } from "../config/constants";
+import { setDownloadHeaders } from "../lib/safe-fetch";
 
 const router = Router();
 
+const ALLOWED_MIME_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+]);
+
+const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+
 /* ─── Validation Schema ───────────────────────────────────────────────────── */
 
-/**
- * Zod schema for `POST /api/loans/:id/uploads` request body.
- * `fileData` must be a valid base64 string; `fileSize` is validated against
- * `MAX_FILE_BYTES` (10 MiB) to reject oversized uploads before they hit the DB.
- */
 const uploadBodySchema = z.object({
-  /** Human-readable category label (e.g. "Bank Statement", "IT Returns"). */
-  docLabel: z.string().min(1).max(120),
-  /** Original filename, including extension. */
-  fileName: z.string().min(1).max(255),
-  /** Base64-encoded file content. */
+  docLabel: z.string().trim().min(1).max(120),
+  fileName: z.string().trim().min(1).max(255),
   fileData: z.string().min(1),
-  /** MIME type string (e.g. `"application/pdf"`, `"image/jpeg"`). */
-  mimeType: z.string().min(1).max(100),
-  /**
-   * Decoded file size in bytes.  Must not exceed `MAX_FILE_BYTES` (10 MiB).
-   * The client calculates this from `file.size` before base64 encoding.
-   */
+  mimeType: z.string().trim().min(1).max(100),
   fileSize: z.number().int().positive().max(MAX_FILE_BYTES),
 });
 
@@ -80,6 +80,13 @@ async function resolveLoanAccess(
   return null;
 }
 
+function parsePositiveInt(raw: string | string[] | undefined): number | null {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (!value || !/^\d+$/.test(value)) return null;
+  const num = Number(value);
+  return Number.isSafeInteger(num) && num > 0 ? num : null;
+}
+
 /* ─── Routes ──────────────────────────────────────────────────────────────── */
 
 /**
@@ -90,11 +97,16 @@ async function resolveLoanAccess(
  * @access  Protected — user (own loan) or admin (any loan).
  * @param   {string} params.id - Loan ID.
  * @returns {200} `{ uploads: UploadMetadata[] }` — array without `fileData`.
+ * @throws  {400} Invalid loan ID.
  * @throws  {401} Not authenticated.
  * @throws  {404} Loan not found or access denied.
  */
 router.get("/loans/:id/uploads", requireUserOrAdmin, async (req, res) => {
-  const loanId = parseInt(req.params.id as string, 10);
+  const loanId = parsePositiveInt(req.params.id);
+  if (!loanId) {
+    res.status(400).json({ error: "Invalid loan id" });
+    return;
+  }
   const loan   = await resolveLoanAccess(loanId, req.session.userId, req.session.adminId);
   if (!loan) {
     res.status(404).json({ error: "Loan not found or access denied" });
@@ -133,12 +145,16 @@ router.get("/loans/:id/uploads", requireUserOrAdmin, async (req, res) => {
  * @param   {string} body.mimeType     - File MIME type.
  * @param   {number} body.fileSize     - Decoded file size in bytes (max 10 MiB).
  * @returns {201} `{ ok: true, upload: UploadMetadata }`
- * @throws  {400} Validation error or file too large.
+ * @throws  {400} Validation error, invalid ID, or file too large.
  * @throws  {401} Not authenticated.
  * @throws  {404} Loan not found or access denied.
  */
 router.post("/loans/:id/uploads", requireUserOrAdmin, async (req, res) => {
-  const loanId  = parseInt(req.params.id as string, 10);
+  const loanId  = parsePositiveInt(req.params.id);
+  if (!loanId) {
+    res.status(400).json({ error: "Invalid loan id" });
+    return;
+  }
   const isAdmin = !!req.session.adminId;
 
   // Access check: users must own the loan; admins bypass ownership
@@ -166,7 +182,26 @@ router.post("/loans/:id/uploads", requireUserOrAdmin, async (req, res) => {
     return;
   }
 
-  const { docLabel, fileName, fileData, mimeType, fileSize } = parsed.data;
+  const { docLabel, fileName, fileData, mimeType } = parsed.data;
+
+  if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+    res.status(400).json({ error: "Unsupported file type. Allowed: PDF, JPG, PNG, Excel, Word." });
+    return;
+  }
+  const normalizedBase64 = fileData.replace(/\s+/g, "");
+  if (
+    normalizedBase64.length % 4 !== 0 ||
+    !BASE64_RE.test(normalizedBase64) ||
+    normalizedBase64.length > Math.ceil(MAX_FILE_BYTES / 3) * 4
+  ) {
+    res.status(400).json({ error: "Invalid or oversized file data." });
+    return;
+  }
+  const decodedBytes = Buffer.from(normalizedBase64, "base64");
+  if (decodedBytes.length === 0 || decodedBytes.length > MAX_FILE_BYTES) {
+    res.status(400).json({ error: "File exceeds the 10 MB limit or is empty." });
+    return;
+  }
 
   const [upload] = await db
     .insert(loanUploadsTable)
@@ -176,9 +211,9 @@ router.post("/loans/:id/uploads", requireUserOrAdmin, async (req, res) => {
       uploadedByUserId: req.session.userId ?? null,
       docLabel,
       fileName,
-      fileData,
+      fileData: normalizedBase64,
       mimeType,
-      fileSize,
+      fileSize: decodedBytes.length,
     })
     .returning({
       id:              loanUploadsTable.id,
@@ -203,13 +238,18 @@ router.post("/loans/:id/uploads", requireUserOrAdmin, async (req, res) => {
  * @param   {string} params.id       - Loan ID.
  * @param   {string} params.uploadId - Upload record ID.
  * @returns {200} `{ ok: true }`
+ * @throws  {400} Invalid loan ID or upload ID.
  * @throws  {401} Not authenticated.
  * @throws  {403} User does not own the loan.
  * @throws  {404} Upload not found.
  */
 router.delete("/loans/:id/uploads/:uploadId", requireUserOrAdmin, async (req, res) => {
-  const loanId   = parseInt(req.params.id as string, 10);
-  const uploadId = parseInt(req.params.uploadId as string, 10);
+  const loanId   = parsePositiveInt(req.params.id);
+  const uploadId = parsePositiveInt(req.params.uploadId);
+  if (!loanId || !uploadId) {
+    res.status(400).json({ error: "Invalid loan id or upload id" });
+    return;
+  }
   const isAdmin  = !!req.session.adminId;
 
   const [upload] = await db
@@ -250,13 +290,18 @@ router.delete("/loans/:id/uploads/:uploadId", requireUserOrAdmin, async (req, re
  * @param   {string} params.id       - Loan ID.
  * @param   {string} params.uploadId - Upload record ID.
  * @returns {200} Binary file stream with appropriate Content-Type header.
+ * @throws  {400} Invalid loan ID or upload ID.
  * @throws  {401} Not authenticated.
  * @throws  {403} User does not own the loan.
  * @throws  {404} Upload not found.
  */
 router.get("/loans/:id/uploads/:uploadId/download", requireUserOrAdmin, async (req, res) => {
-  const loanId   = parseInt(req.params.id as string, 10);
-  const uploadId = parseInt(req.params.uploadId as string, 10);
+  const loanId   = parsePositiveInt(req.params.id);
+  const uploadId = parsePositiveInt(req.params.uploadId);
+  if (!loanId || !uploadId) {
+    res.status(400).json({ error: "Invalid loan id or upload id" });
+    return;
+  }
   const isAdmin  = !!req.session.adminId;
 
   const [upload] = await db
@@ -283,14 +328,12 @@ router.get("/loans/:id/uploads/:uploadId/download", requireUserOrAdmin, async (r
     }
   }
 
-  // Decode base64 → binary Buffer, then send as a typed download
+  // Decode base64 → binary Buffer, then send with hardened attachment headers
   const buffer = Buffer.from(upload.fileData, "base64");
-  res.setHeader("Content-Type", upload.mimeType);
-  res.setHeader(
-    "Content-Disposition",
-    `attachment; filename="${encodeURIComponent(upload.fileName)}"`
-  );
-  res.setHeader("Content-Length", buffer.length);
+  const safeContentType = ALLOWED_MIME_TYPES.has(upload.mimeType)
+    ? upload.mimeType
+    : "application/octet-stream";
+  setDownloadHeaders(res, safeContentType, upload.fileName, { contentLength: buffer.length });
   res.send(buffer);
 });
 

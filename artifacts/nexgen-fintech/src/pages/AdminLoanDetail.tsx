@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { BankStatementAnalyser } from "@/components/BankStatementAnalyser";
 import { BankAnalysisReport, isBankAnalysis, type BankAnalysis } from "@/components/BankAnalysisReport";
+import { openSafeExternalUrl } from "@/lib/utils";
 import { format } from "date-fns";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -297,7 +298,7 @@ function DocumentRow({ doc, onDownload }: { doc: DocRecord; onDownload: (id: num
               size="sm"
               variant="outline"
               className="h-7 text-xs gap-1 border-cyan-200 text-cyan-700 hover:bg-cyan-50"
-              onClick={() => window.open(doc.data.pdfLink ?? doc.data.credit_report_link ?? doc.data.report_link, "_blank")}
+              onClick={() => openSafeExternalUrl(doc.data.pdfLink ?? doc.data.credit_report_link ?? doc.data.report_link)}
             >
               <ExternalLink className="w-3 h-3" />
               Open
@@ -401,7 +402,7 @@ export default function AdminLoanDetail() {
       }
       const { redirectUrl } = data;
       toast({ title: "Consent link generated", description: "Share the link with the customer to approve bank data sharing." });
-      if (redirectUrl) window.open(redirectUrl, "_blank");
+      if (redirectUrl) openSafeExternalUrl(redirectUrl);
       setTimeout(() => refetch(), 3000);
     } catch {
       toast({ title: "Network error", variant: "destructive" });
@@ -835,7 +836,7 @@ export default function AdminLoanDetail() {
                         {status === "fetched" && !doc?.hasFile && (doc?.data?.pdfLink ?? doc?.data?.credit_report_link ?? doc?.data?.report_link) && (
                           <Button size="sm" variant="outline"
                             className="h-7 text-xs gap-1 border-cyan-200 text-cyan-700 hover:bg-cyan-50"
-                            onClick={() => window.open(doc.data.pdfLink ?? doc.data.credit_report_link ?? doc.data.report_link, "_blank")}>
+                            onClick={() => openSafeExternalUrl(doc.data.pdfLink ?? doc.data.credit_report_link ?? doc.data.report_link)}>
                             <ExternalLink className="w-3 h-3" />Open
                           </Button>
                         )}
@@ -1146,7 +1147,7 @@ export default function AdminLoanDetail() {
                                   {storedRedirectUrl && (
                                     <button
                                       className="mt-1.5 text-xs text-blue-600 hover:underline flex items-center gap-1"
-                                      onClick={() => window.open(storedRedirectUrl, "_blank")}
+                                      onClick={() => openSafeExternalUrl(storedRedirectUrl)}
                                     >
                                       <ExternalLink className="w-3 h-3" />
                                       Open consent link

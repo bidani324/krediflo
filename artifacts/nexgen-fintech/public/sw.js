@@ -1,22 +1,17 @@
 /**
  * Krediflo Service Worker
  * Cache strategy:
+ *   - /api/* requests     → NEVER cached (network-only, offline 503 JSON fallback)
  *   - Shell / navigation  → Network-first, fallback to cached /index.html (SPA)
  *   - Static assets       → Cache-first, network fallback + background update
- *   - /api/* requests     → Network-first, short-lived cache fallback (offline mode)
  */
 
-const CACHE_VERSION   = 'v3';
-const SHELL_CACHE     = `krediflo-shell-${CACHE_VERSION}`;
-const STATIC_CACHE    = `krediflo-static-${CACHE_VERSION}`;
-const API_CACHE       = `krediflo-api-${CACHE_VERSION}`;
+const CACHE_VERSION = 'v4';
+const SHELL_CACHE   = `krediflo-shell-${CACHE_VERSION}`;
+const STATIC_CACHE  = `krediflo-static-${CACHE_VERSION}`;
 
-const ALL_CACHES = [SHELL_CACHE, STATIC_CACHE, API_CACHE];
+const ALL_CACHES = [SHELL_CACHE, STATIC_CACHE];
 
-/**
- * Core shell assets pre-cached at install time.
- * Vite fingerprints JS/CSS bundles, so only stable paths go here.
- */
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -31,15 +26,12 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(SHELL_CACHE)
       .then((cache) => cache.addAll(SHELL_ASSETS))
-      .then(() => {
-        // Take control immediately — don't wait for existing tabs to close
-        self.skipWaiting();
-      })
+      .then(() => self.skipWaiting())
       .catch((err) => console.error('[SW] Pre-cache failed:', err))
   );
 });
 
-/* ─── ACTIVATE: prune stale caches ───────────────────────────────────────── */
+/* ─── ACTIVATE: prune all stale caches (including legacy krediflo-api-v3) ─── */
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
@@ -47,17 +39,20 @@ self.addEventListener('activate', (event) => {
         Promise.all(
           keyList
             .filter((key) => !ALL_CACHES.includes(key))
-            .map((key) => {
-              console.log('[SW] Deleting stale cache:', key);
-              return caches.delete(key);
-            })
+            .map((key) => caches.delete(key))
         )
       )
-      .then(() => {
-        // Claim all open clients so updated SW takes effect immediately
-        self.clients.claim();
-      })
+      .then(() => self.clients.claim())
   );
+});
+
+/* ─── MESSAGE: allow app logout to purge caches explicitly ────────────────── */
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'CLEAR_CACHES') {
+    event.waitUntil(
+      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+    );
+  }
 });
 
 /* ─── FETCH: routing logic ────────────────────────────────────────────────── */
@@ -68,14 +63,13 @@ self.addEventListener('fetch', (event) => {
   // Only handle same-origin GET requests
   if (request.method !== 'GET') return;
   if (!url.origin.startsWith('http')) return;
-  if (url.origin !== self.location.origin) {
-    // Allow CDN fonts/images through but don't cache them by default
-    return;
-  }
+  if (url.origin !== self.location.origin) return;
 
-  // ── API calls: Network-first, offline cache fallback ──────────────────── //
+  // ── API calls: NEVER cache (prevents cross-user PII leakage & stale auth) ─ //
   if (url.pathname.startsWith('/api/')) {
-    event.respondWith(networkFirst(request, API_CACHE, 8000));
+    event.respondWith(
+      fetch(request).catch(() => offlineFallback(request))
+    );
     return;
   }
 
@@ -91,7 +85,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // ── Fallback: cache-first for everything else ──────────────────────────── //
   event.respondWith(cacheFirst(request, STATIC_CACHE));
 });
 
@@ -102,10 +95,6 @@ function isStaticAsset(pathname) {
     && !pathname.startsWith('/api/');
 }
 
-/**
- * Cache-first, Network fallback.
- * Puts fresh network response into cache for future use.
- */
 async function cacheFirst(request, cacheName) {
   const cachedResponse = await caches.match(request);
   if (cachedResponse) return cachedResponse;
@@ -114,7 +103,6 @@ async function cacheFirst(request, cacheName) {
     const networkResponse = await fetch(request);
     if (networkResponse && networkResponse.ok) {
       const cache = await caches.open(cacheName);
-      // Clone before consuming — streams can only be read once
       cache.put(request, networkResponse.clone());
     }
     return networkResponse;
@@ -123,39 +111,9 @@ async function cacheFirst(request, cacheName) {
   }
 }
 
-/**
- * Network-first, Cache fallback.
- * Times out after `timeoutMs` and falls back to cache.
- */
-async function networkFirst(request, cacheName, timeoutMs = 6000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const networkResponse = await fetch(request, { signal: controller.signal });
-    clearTimeout(timer);
-
-    if (networkResponse && networkResponse.ok) {
-      const cache = await caches.open(cacheName);
-      cache.put(request, networkResponse.clone());
-    }
-    return networkResponse;
-  } catch {
-    clearTimeout(timer);
-    const cachedResponse = await caches.match(request);
-    if (cachedResponse) return cachedResponse;
-    return offlineFallback(request);
-  }
-}
-
-/**
- * SPA navigation handler.
- * Tries the network, falls back to cached index.html for client-side routing.
- */
 async function navigateHandler(request) {
   try {
     const networkResponse = await fetch(request);
-    // If the server returns the page, update the shell cache
     if (networkResponse && networkResponse.ok) {
       const cache = await caches.open(SHELL_CACHE);
       cache.put(request, networkResponse.clone());
@@ -163,7 +121,6 @@ async function navigateHandler(request) {
     }
     return networkResponse;
   } catch {
-    // Offline — serve the cached SPA shell so React Router handles routing
     const shellResponse =
       (await caches.match('/index.html')) ||
       (await caches.match('/'));
@@ -172,15 +129,9 @@ async function navigateHandler(request) {
   }
 }
 
-/**
- * Generic offline fallback.
- * Returns a branded offline page if nothing is cached.
- */
 function offlineFallback(request) {
   const url = new URL(request.url);
-  const isApiRequest = url.pathname.startsWith('/api/');
-
-  if (isApiRequest) {
+  if (url.pathname.startsWith('/api/')) {
     return new Response(
       JSON.stringify({
         error: 'offline',
@@ -188,12 +139,11 @@ function offlineFallback(request) {
       }),
       {
         status: 503,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
       }
     );
   }
 
-  // Krediflo offline HTML shell
   return new Response(
     `<!DOCTYPE html>
 <html lang="en">
@@ -213,19 +163,11 @@ function offlineFallback(request) {
     p{color:#94a3b8;line-height:1.6;margin-bottom:28px}
     button{background:linear-gradient(135deg,#00D2FF,#2563EB);color:#0F172A;border:none;padding:14px 32px;
            border-radius:10px;font-size:1rem;font-weight:700;cursor:pointer}
-    button:hover{opacity:0.9}
-    .pulse{display:inline-block;width:8px;height:8px;background:#ef4444;
-           border-radius:50%;margin-right:8px;animation:pulse 1.5s infinite}
-    @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(1.4)}}
   </style>
 </head>
 <body>
   <div class="card">
     <div class="logo"><span class="kredi">Kredi</span><span class="flo">flo</span></div>
-    <div style="margin-bottom:20px">
-      <span class="pulse"></span>
-      <span style="font-size:0.85rem;color:#64748b">No internet connection</span>
-    </div>
     <h1>You're Offline</h1>
     <p>Krediflo requires a connection to sync your CIBIL, bank statements, and MCA data in real time. Please check your network and try again.</p>
     <button onclick="window.location.reload()">Retry Connection</button>

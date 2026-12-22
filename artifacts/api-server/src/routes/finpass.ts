@@ -21,20 +21,11 @@ import { clientErrorMessage } from "../lib/client-error";
 import { z } from "zod/v4";
 import { requireUserOrAdmin } from "../middleware/auth";
 import { assertApplicantAccess, assertDocumentAccess } from "../middleware/ownership";
-import { FINPASS } from "../config/constants";
 import { analyseStatement, analysisWorkbook, BankAnalysisError, type BankAnalysis } from "../lib/bank-analysis";
+import { isSafeHttpsUrl, fetchSafeBinary, setDownloadHeaders } from "../lib/safe-fetch";
+import { resolveApiEndpoint } from "../lib/api-config";
 
 const router = Router();
-
-/* ─── FINpass HTTP Helpers ───────────────────────────────────────────────── */
-
-function finpassHeaders() {
-  return {
-    "Content-Type": "application/json",
-    "x-api-key": process.env.FINPASS_API_KEY ?? "",
-    "x-api-secret": process.env.FINPASS_API_SECRET ?? "",
-  };
-}
 
 
 /* ─── Document State Machine Helpers ─────────────────────────────────────── */
@@ -113,11 +104,13 @@ function isConsentPendingResponse(data: Record<string, unknown>): boolean {
 
 /* ─── Schemas ─────────────────────────────────────────────────────────────── */
 
+const safeHttpsUrlSchema = z.string().refine(isSafeHttpsUrl, "Must be a valid public HTTPS URL");
+
 const initSchema = z.object({
   applicantId: z.number().int(),
-  consentType: z.string().default("loan_underwriting"),
-  redirectUrl: z.string().optional(),
-  webhookUrl: z.string().optional(),
+  consentType: z.string().max(64).default("loan_underwriting"),
+  redirectUrl: safeHttpsUrlSchema.optional(),
+  webhookUrl: safeHttpsUrlSchema.optional(),
 });
 
 const applicantOnlySchema = z.object({
@@ -158,10 +151,11 @@ router.post("/init", requireUserOrAdmin, async (req, res) => {
     if (redirectUrl) body.redirect_url = redirectUrl;
     if (webhookUrl) body.webhook_url = webhookUrl;
 
-    const resp = await fetch(`${FINPASS.BASE_URL}/services/account-aggregator/init`, {
-      method: "POST",
-      headers: finpassHeaders(),
-      body: JSON.stringify(body),
+    const initCfg = await resolveApiEndpoint("finpass_aa_init");
+    const resp = await fetch(initCfg.url, {
+      method: initCfg.method,
+      headers: initCfg.headers,
+      body: initCfg.method === "GET" ? undefined : JSON.stringify(body),
     });
 
     const data = await resp.json() as Record<string, unknown>;
@@ -255,10 +249,11 @@ router.post("/fetch-pdf", requireUserOrAdmin, async (req, res) => {
   res.json({ ok: true, docId: doc.id, message: "Bank statement fetch initiated" });
 
   try {
-    const resp = await fetch(`${FINPASS.BASE_URL}/services/account-aggregator/fetch-statement-pdf`, {
-      method: "POST",
-      headers: finpassHeaders(),
-      body: JSON.stringify({ client_id: clientId, request_id: requestId }),
+    const pdfCfg = await resolveApiEndpoint("finpass_aa_pdf");
+    const resp = await fetch(pdfCfg.url, {
+      method: pdfCfg.method,
+      headers: pdfCfg.headers,
+      body: pdfCfg.method === "GET" ? undefined : JSON.stringify({ client_id: clientId, request_id: requestId }),
     });
 
     const contentType = resp.headers.get("content-type") ?? "";
@@ -307,10 +302,9 @@ router.post("/fetch-pdf", requireUserOrAdmin, async (req, res) => {
       } else if (pdfUrl) {
         // Download the S3/signed PDF immediately (URL may expire quickly)
         try {
-          const pdfResp = await fetch(pdfUrl);
-          if (pdfResp.ok) {
-            const buf = await pdfResp.arrayBuffer();
-            const base64 = Buffer.from(buf).toString("base64");
+          const pdfBytes = await fetchSafeBinary(pdfUrl);
+          if (pdfBytes) {
+            const base64 = pdfBytes.toString("base64");
             const fileName = `bank_statement_${applicant.mobile}_${Date.now()}.pdf`;
             const prevData = doc.data as Record<string, unknown> | null ?? {};
             await setFetched(
@@ -381,10 +375,11 @@ router.post("/fetch-json", requireUserOrAdmin, async (req, res) => {
   res.json({ ok: true, docId: doc.id, message: "Bank statement JSON fetch initiated" });
 
   try {
-    const resp = await fetch(`${FINPASS.BASE_URL}/services/account-aggregator/fetch-json-report`, {
-      method: "POST",
-      headers: finpassHeaders(),
-      body: JSON.stringify({ client_id: clientId, request_id: requestId }),
+    const jsonCfg = await resolveApiEndpoint("finpass_aa_json");
+    const resp = await fetch(jsonCfg.url, {
+      method: jsonCfg.method,
+      headers: jsonCfg.headers,
+      body: jsonCfg.method === "GET" ? undefined : JSON.stringify({ client_id: clientId, request_id: requestId }),
     });
 
     const data = await resp.json() as Record<string, unknown>;
@@ -412,9 +407,8 @@ router.post("/fetch-json", requireUserOrAdmin, async (req, res) => {
       jsonFetchedAt: new Date().toISOString(),
     };
 
-    const newStatus = doc.status === "fetched" ? "fetched" : "fetched";
     await db.update(documentsTable).set({
-      status: newStatus,
+      status: "fetched",
       data: newData,
       fetchedAt: doc.fetchedAt ?? new Date(),
     }).where(eq(documentsTable.id, doc.id));
@@ -462,10 +456,11 @@ router.post("/refresh", requireUserOrAdmin, async (req, res) => {
   res.json({ ok: true, docId: doc.id, message: "Bank statement refresh initiated" });
 
   try {
-    const resp = await fetch(`${FINPASS.BASE_URL}/services/account-aggregator/refresh-data`, {
-      method: "POST",
-      headers: finpassHeaders(),
-      body: JSON.stringify({ client_id: clientId, request_id: requestId }),
+    const refreshCfg = await resolveApiEndpoint("finpass_aa_refresh");
+    const resp = await fetch(refreshCfg.url, {
+      method: refreshCfg.method,
+      headers: refreshCfg.headers,
+      body: refreshCfg.method === "GET" ? undefined : JSON.stringify({ client_id: clientId, request_id: requestId }),
     });
 
     const contentType = resp.headers.get("content-type") ?? "";
@@ -510,10 +505,9 @@ router.post("/refresh", requireUserOrAdmin, async (req, res) => {
         }
       } else if (pdfUrl) {
         try {
-          const pdfResp = await fetch(pdfUrl);
-          if (pdfResp.ok) {
-            const buf = await pdfResp.arrayBuffer();
-            const base64 = Buffer.from(buf).toString("base64");
+          const pdfBytes = await fetchSafeBinary(pdfUrl);
+          if (pdfBytes) {
+            const base64 = pdfBytes.toString("base64");
             const fileName = `bank_statement_${applicant.mobile}_${Date.now()}.pdf`;
             const prevData = doc.data as Record<string, unknown> | null ?? {};
             await setFetched(
@@ -569,8 +563,7 @@ router.get("/document/:docId/download", requireUserOrAdmin, async (req, res) => 
 
   const buffer = Buffer.from(doc.fileData, "base64");
   const fileName = doc.fileName ?? "bank_statement.pdf";
-  res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+  setDownloadHeaders(res, "application/pdf", fileName, { contentLength: buffer.length });
   return void res.send(buffer);
 });
 
@@ -715,9 +708,12 @@ router.get("/bsa/document/:docId/download-result", requireUserOrAdmin, async (re
   if (data.source === "in_house") {
     try {
       const buffer = await analysisWorkbook(data.bsaResult as BankAnalysis);
-      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-      res.setHeader("Content-Disposition", 'attachment; filename="Bank_Analysis.xlsx"');
-      res.setHeader("Cache-Control", "no-store");
+      setDownloadHeaders(
+        res,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Bank_Analysis.xlsx",
+        { contentLength: buffer.length },
+      );
       return void res.send(buffer);
     } catch {
       return void res.status(500).json({ error: "The analysis workbook could not be generated." });
@@ -730,9 +726,12 @@ router.get("/bsa/document/:docId/download-result", requireUserOrAdmin, async (re
   const xlsxBuf = Buffer.from(doc.fileData, "base64");
   const rawName = doc.fileName ?? "bsa_analysis.xlsx";
   const fileName = rawName.endsWith(".xlsx") ? rawName : rawName.replace(/\.[^.]+$/, "") + ".xlsx";
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
-  res.setHeader("Content-Length", xlsxBuf.length);
+  setDownloadHeaders(
+    res,
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    fileName,
+    { contentLength: xlsxBuf.length },
+  );
   return void res.send(xlsxBuf);
 });
 
@@ -758,8 +757,7 @@ router.get("/document/:docId/download-json", requireUserOrAdmin, async (req, res
   if (!jsonReport) return void res.status(404).json({ error: "No JSON report stored yet" });
 
   const fileName = (doc.fileName ?? "bank_statement").replace(/\.pdf$/i, "") + "_report.json";
-  res.setHeader("Content-Type", "application/json");
-  res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+  setDownloadHeaders(res, "application/json", fileName);
   return void res.send(JSON.stringify(jsonReport, null, 2));
 });
 
@@ -768,14 +766,6 @@ router.get("/document/:docId/download-json", requireUserOrAdmin, async (req, res
  * POST /api/finpass/commercial-cibil
  * Body: { applicantId, businessName?, reportType? }
  * ═══════════════════════════════════════════════════════════════════════════ */
-
-function commCibilHeaders() {
-  return {
-    "Content-Type": "application/json",
-    "x-api-key": process.env.COMM_CIBIL_API_KEY ?? "",
-    "x-api-secret": process.env.COMM_CIBIL_API_SECRET ?? "",
-  };
-}
 
 async function getOrCreateCommCibilDoc(applicantId: number) {
   const [existing] = await db
@@ -799,7 +789,7 @@ async function getOrCreateCommCibilDoc(applicantId: number) {
 router.post("/commercial-cibil", requireUserOrAdmin, async (req, res) => {
   const schema = z.object({
     applicantId: z.number().int().positive(),
-    businessName: z.string().optional(),
+    businessName: z.string().trim().max(200).optional(),
     reportType: z.enum(["html", "pdf", "json"]).optional().default("html"),
   });
   const parsed = schema.safeParse(req.body);
@@ -824,15 +814,18 @@ router.post("/commercial-cibil", requireUserOrAdmin, async (req, res) => {
   res.json({ ok: true, docId: doc.id, message: "Commercial CIBIL fetch initiated" });
 
   try {
-    const resp = await fetch(`${FINPASS.BASE_URL}/services/credit-report-commercial/fetch`, {
-      method: "POST",
-      headers: commCibilHeaders(),
-      body: JSON.stringify({
-        business_name: businessName,
-        pan: applicant.pan,
-        consent: "Y",
-        report_type: reportType,
-      }),
+    const commCfg = await resolveApiEndpoint("finpass_comm_cibil");
+    const resp = await fetch(commCfg.url, {
+      method: commCfg.method,
+      headers: commCfg.headers,
+      body: commCfg.method === "GET"
+        ? undefined
+        : JSON.stringify({
+            business_name: businessName,
+            pan: applicant.pan,
+            consent: "Y",
+            report_type: reportType,
+          }),
     });
 
     const data = await resp.json() as Record<string, unknown>;
@@ -855,10 +848,9 @@ router.post("/commercial-cibil", requireUserOrAdmin, async (req, res) => {
 
     if (reportLink) {
       try {
-        const fileResp = await fetch(reportLink);
-        if (fileResp.ok) {
-          const buf = Buffer.from(await fileResp.arrayBuffer());
-          fileBase64 = buf.toString("base64");
+        const fileBytes = await fetchSafeBinary(reportLink);
+        if (fileBytes) {
+          fileBase64 = fileBytes.toString("base64");
           const ext = reportType === "pdf" ? "pdf" : "html";
           fileName = `commercial_cibil_${applicant.pan}.${ext}`;
         }
@@ -906,9 +898,10 @@ router.get("/commercial-cibil/:docId/download", requireUserOrAdmin, async (req, 
     ? "text/html"
     : "application/octet-stream";
 
-  res.setHeader("Content-Type", contentType);
-  res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
-  res.setHeader("Content-Length", buf.length);
+  setDownloadHeaders(res, contentType, fileName, {
+    contentLength: buf.length,
+    sandboxHtml: isHtml,
+  });
   return void res.send(buf);
 });
 

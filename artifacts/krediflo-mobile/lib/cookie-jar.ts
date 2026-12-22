@@ -1,44 +1,79 @@
 /**
- * Persistent cookie jar for native platforms.
+ * Persistent encrypted cookie jar for native platforms.
  *
- * On web, the browser manages the session cookie automatically
- * (`credentials: "include"`). React Native's fetch has no browser-grade
- * cookie persistence, so on iOS/Android we wrap the global fetch to:
- *   1. capture `Set-Cookie` headers from API responses,
- *   2. persist them in AsyncStorage, and
- *   3. replay them as a `Cookie` header on every request to the API origin.
- *
- * Both the hand-written auth client and the generated API client go through
- * global fetch, so a single install covers every API call.
+ * Security hardening:
+ *   - Stores session cookies in OS-backed encrypted storage (`expo-secure-store`)
+ *     instead of plaintext `AsyncStorage`, migrating & wiping any legacy entry.
+ *   - Matches requests strictly by `URL.origin === apiOrigin` (never prefix
+ *     `startsWith`, which would leak cookies to `https://api.example.com.evil`).
+ *   - Uses a `Map` to prevent prototype pollution from arbitrary cookie names.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 const STORAGE_KEY = 'krediflo.cookies';
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-/** name → value pairs of cookies set by the API server. */
-let cookies: Record<string, string> = {};
+let cookies = new Map<string, string>();
 let loaded = false;
+
+function serializeCookies(): string {
+  return JSON.stringify(Array.from(cookies.entries()));
+}
+
+function hydrateCookies(raw: string): void {
+  const parsed: unknown = JSON.parse(raw);
+  const next = new Map<string, string>();
+  if (Array.isArray(parsed)) {
+    for (const entry of parsed) {
+      if (
+        Array.isArray(entry) &&
+        entry.length === 2 &&
+        typeof entry[0] === 'string' &&
+        typeof entry[1] === 'string' &&
+        !FORBIDDEN_KEYS.has(entry[0])
+      ) {
+        next.set(entry[0], entry[1]);
+      }
+    }
+  } else if (parsed && typeof parsed === 'object') {
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'string' && !FORBIDDEN_KEYS.has(k)) {
+        next.set(k, v);
+      }
+    }
+  }
+  cookies = next;
+}
 
 async function loadCookies(): Promise<void> {
   if (loaded) return;
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
-    if (raw) cookies = JSON.parse(raw) as Record<string, string>;
+    const secureRaw = await SecureStore.getItemAsync(STORAGE_KEY);
+    if (secureRaw) {
+      hydrateCookies(secureRaw);
+    } else {
+      // One-time migration from legacy plaintext AsyncStorage entry
+      const legacyRaw = await AsyncStorage.getItem(STORAGE_KEY);
+      if (legacyRaw) {
+        hydrateCookies(legacyRaw);
+        await SecureStore.setItemAsync(STORAGE_KEY, serializeCookies()).catch(() => {});
+        await AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+      }
+    }
   } catch {
-    cookies = {};
+    cookies = new Map();
   }
   loaded = true;
 }
 
 function persistCookies(): void {
-  AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(cookies)).catch(() => {});
+  SecureStore.setItemAsync(STORAGE_KEY, serializeCookies()).catch(() => {});
 }
 
 function absorbSetCookie(headerValue: string): void {
-  // Multiple cookies may arrive comma-joined; split conservatively on the
-  // `name=value` boundary that follows a comma.
   const parts = headerValue.split(/,(?=\s*[^;,\s=]+=[^;,]*)/);
   for (const part of parts) {
     const first = part.split(';')[0];
@@ -46,36 +81,53 @@ function absorbSetCookie(headerValue: string): void {
     if (eq <= 0) continue;
     const name = first.slice(0, eq).trim();
     const value = first.slice(eq + 1).trim();
-    // An expired/cleared cookie (e.g. logout) comes back empty.
+    if (!name || FORBIDDEN_KEYS.has(name)) continue;
     if (value === '' || /expires=Thu, 01 Jan 1970/i.test(part)) {
-      delete cookies[name];
+      cookies.delete(name);
     } else {
-      cookies[name] = value;
+      cookies.set(name, value);
     }
   }
   persistCookies();
 }
 
 function cookieHeader(): string {
-  return Object.entries(cookies)
+  return Array.from(cookies.entries())
     .map(([k, v]) => `${k}=${v}`)
     .join('; ');
 }
 
-/** Clears the persisted session cookies (used on logout as a safety net). */
+/** Clears persisted session cookies from encrypted and legacy stores. */
 export async function clearCookies(): Promise<void> {
-  cookies = {};
-  await AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+  cookies = new Map();
+  await Promise.all([
+    SecureStore.deleteItemAsync(STORAGE_KEY).catch(() => {}),
+    AsyncStorage.removeItem(STORAGE_KEY).catch(() => {}),
+  ]);
+}
+
+function matchesOrigin(rawUrl: string, expectedOrigin: string): boolean {
+  try {
+    return new URL(rawUrl).origin === expectedOrigin;
+  } catch {
+    return false;
+  }
 }
 
 /**
- * Wraps global fetch so requests to `apiOrigin` carry and capture the
+ * Wraps global fetch so requests matching `apiOrigin` carry and capture the
  * session cookie. No-op on web, where the browser handles cookies.
  */
 export function installCookieJar(apiOrigin: string): void {
   if (Platform.OS === 'web') return;
 
-  const origin = apiOrigin.replace(/\/+$/, '');
+  let expectedOrigin: string;
+  try {
+    expectedOrigin = new URL(apiOrigin).origin;
+  } catch {
+    return;
+  }
+
   const nativeFetch = globalThis.fetch.bind(globalThis);
 
   globalThis.fetch = (async (
@@ -89,7 +141,7 @@ export function installCookieJar(apiOrigin: string): void {
           ? input.toString()
           : input.url;
 
-    if (!url.startsWith(origin)) {
+    if (!matchesOrigin(url, expectedOrigin)) {
       return nativeFetch(input as RequestInfo, init);
     }
 

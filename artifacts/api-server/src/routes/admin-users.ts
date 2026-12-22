@@ -22,25 +22,35 @@ import { z } from "zod/v4";
 import ExcelJS from "exceljs";
 import { requireAdmin } from "../middleware/auth";
 import { BCRYPT_ROUNDS } from "../config/constants";
+import { revokeUserSessions } from "../lib/session";
+import { safeExcelCell } from "../lib/safe-excel";
+import { setDownloadHeaders } from "../lib/safe-fetch";
 
 const router = Router();
 
 /* ─── Routes ──────────────────────────────────────────────────────────────── */
 
 const createCustomerSchema = z.object({
-  firstName: z.string().trim().min(1),
-  lastName: z.string().trim().min(1),
+  firstName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().min(1).max(100),
   mobile: z.string().regex(/^[6-9]\d{9}$/, "Invalid Indian mobile number"),
   pan: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, "Invalid PAN format"),
-  address: z.string().trim().optional(),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  address: z.string().trim().max(500).optional(),
+  password: z.string().min(8, "Password must be at least 8 characters").max(128),
 });
 
 const createAdminSchema = z.object({
-  name: z.string().trim().min(1),
-  email: z.string().email(),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  name: z.string().trim().min(1).max(120),
+  email: z.string().email().max(254),
+  password: z.string().min(8, "Password must be at least 8 characters").max(128),
 });
+
+function parsePositiveId(raw: unknown): number | null {
+  const str = String(raw ?? "");
+  if (!/^\d+$/.test(str)) return null;
+  const num = Number(str);
+  return Number.isSafeInteger(num) && num > 0 ? num : null;
+}
 
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error
@@ -267,8 +277,8 @@ const editUserSchema = z.object({
  * @throws  {404} User not found.
  */
 router.patch("/admin/users/:id", requireAdmin, async (req, res) => {
-  const id = parseInt(req.params.id as string);
-  if (isNaN(id)) {
+  const id = parseInt(req.params.id as string, 10);
+  if (isNaN(id) || id <= 0) {
     res.status(400).json({ error: "Invalid user id" });
     return;
   }
@@ -293,37 +303,39 @@ router.patch("/admin/users/:id", requireAdmin, async (req, res) => {
     return;
   }
 
-  const [updated] = await db
-    .update(usersTable)
-    .set(updates)
-    .where(eq(usersTable.id, id))
-    .returning();
+  try {
+    const [updated] = await db
+      .update(usersTable)
+      .set(updates)
+      .where(eq(usersTable.id, id))
+      .returning();
 
-  if (!updated) {
-    res.status(404).json({ error: "User not found" });
-    return;
+    if (!updated) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+    if (updates.isActive === false) {
+      await revokeUserSessions(id);
+    }
+
+    const { passwordHash, ...safe } = updated;
+    res.json(safe);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "Mobile number or PAN already registered" });
+      return;
+    }
+    throw error;
   }
-
-  const { passwordHash, ...safe } = updated;
-  res.json(safe);
 });
 
 /**
- * @description Hard-deletes a user account.
- *   Note: associated loans and uploads are NOT cascade-deleted at the DB level;
- *   consider soft-deletion (`isActive: false`) for auditable workflows.
- *
- * @route   DELETE /api/admin/users/:id
- * @access  Admin only.
- * @param   {string} params.id - User ID.
- * @returns {200} `{ ok: true, message: "User deleted" }`
- * @throws  {400} Invalid user ID.
- * @throws  {401} Not authenticated as admin.
- * @throws  {404} User not found.
+ * @description Hard-deletes a user account and revokes all active sessions.
  */
 router.delete("/admin/users/:id", requireAdmin, async (req, res) => {
-  const id = parseInt(req.params.id as string);
-  if (isNaN(id)) {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
     res.status(400).json({ error: "Invalid user id" });
     return;
   }
@@ -338,35 +350,26 @@ router.delete("/admin/users/:id", requireAdmin, async (req, res) => {
     return;
   }
 
+  await revokeUserSessions(id);
   res.json({ ok: true, message: "User deleted" });
 });
 
 /**
- * @description Resets a user's password to a new bcrypt-hashed value.
- *   Should be used alongside an out-of-band notification to the user (e.g. SMS).
- *
- * @route   POST /api/admin/users/:id/reset-password
- * @access  Admin only.
- * @param   {string} params.id          - User ID.
- * @param   {string} body.newPassword   - New password (minimum 8 characters).
- * @returns {200} `{ ok: true, message: "Password updated" }`
- * @throws  {400} Invalid ID or password too short.
- * @throws  {401} Not authenticated as admin.
- * @throws  {404} User not found.
+ * @description Resets a user's password and revokes all active sessions.
  */
 router.post("/admin/users/:id/reset-password", requireAdmin, async (req, res) => {
-  const id = parseInt(req.params.id as string);
-  if (isNaN(id)) {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
     res.status(400).json({ error: "Invalid user id" });
     return;
   }
 
   const parsed = z
-    .object({ newPassword: z.string().min(8) })
+    .object({ newPassword: z.string().min(8).max(128) })
     .safeParse(req.body);
 
   if (!parsed.success) {
-    res.status(400).json({ error: "Password must be at least 8 characters" });
+    res.status(400).json({ error: "Password must be between 8 and 128 characters" });
     return;
   }
 
@@ -383,23 +386,16 @@ router.post("/admin/users/:id/reset-password", requireAdmin, async (req, res) =>
     return;
   }
 
+  await revokeUserSessions(id);
   res.json({ ok: true, message: "Password updated" });
 });
 
 /**
  * @description Returns a user's saved detail sheet (JSON) for admin review.
- *
- * @route   GET /api/admin/users/:id/detail-sheet
- * @access  Admin only.
- * @param   {string} params.id - User ID.
- * @returns {200} `{ user, data, updatedAt }` — `data` is null if no sheet saved yet.
- * @throws  {400} Invalid user ID.
- * @throws  {401} Not authenticated as admin.
- * @throws  {404} User not found.
  */
 router.get("/admin/users/:id/detail-sheet", requireAdmin, async (req, res) => {
-  const id = parseInt(req.params.id as string);
-  if (isNaN(id)) {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
     res.status(400).json({ error: "Invalid user id" });
     return;
   }
@@ -431,27 +427,12 @@ router.get("/admin/users/:id/detail-sheet", requireAdmin, async (req, res) => {
 });
 
 /**
- * @description Generates and streams a formatted Excel workbook (.xlsx) for a
- *   user's detail sheet, following the "SRM Associates" loan processing template.
- *
- *   Workbook structure:
- *     - Sheet 1 "Detail sheet": individual, co-applicant, company, references
- *     - Sheet 2 "Loan sheet": existing loan obligations table
- *
- *   If no detail sheet has been saved, the workbook is generated with empty cells
- *   so the template structure is always present.
- *
- * @route   GET /api/admin/users/:id/detail-sheet/download
- * @access  Admin only.
- * @param   {string} params.id - User ID.
- * @returns {200} Binary `.xlsx` file download.
- * @throws  {400} Invalid user ID.
- * @throws  {401} Not authenticated as admin.
- * @throws  {404} User not found.
+ * @description Generates and streams a formula-safe Excel workbook (.xlsx) for a
+ *   user's detail sheet.
  */
 router.get("/admin/users/:id/detail-sheet/download", requireAdmin, async (req, res) => {
-  const id = parseInt(req.params.id as string);
-  if (isNaN(id)) {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
     res.status(400).json({ error: "Invalid user id" });
     return;
   }
@@ -473,7 +454,6 @@ router.get("/admin/users/:id/detail-sheet/download", requireAdmin, async (req, r
     .where(eq(userDetailSheetsTable.userId, id))
     .limit(1);
 
-  // Shorthand alias — all field accesses below use this typed object
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const d: any = sheet?.data ?? {};
 
@@ -486,7 +466,7 @@ router.get("/admin/users/:id/detail-sheet/download", requireAdmin, async (req, r
   ];
 
   const detailRows: unknown[][] = [
-    ["SRM ASSOCIATES", "", "", "DATE:", new Date().toLocaleDateString("en-IN")],
+    ["KREDIFLO", "", "", "DATE:", new Date().toLocaleDateString("en-IN")],
     ["Detail Sheet - Self Employed", "", "", "Source By:", ""],
     [],
     ["Individual Details", "APPLICANT", "", "CO-APPLICANT", ""],
@@ -528,7 +508,7 @@ router.get("/admin/users/:id/detail-sheet/download", requireAdmin, async (req, r
   ];
 
   for (const row of detailRows) {
-    ws1.addRow(row as ExcelJS.CellValue[]);
+    ws1.addRow(row.map(safeExcelCell) as ExcelJS.CellValue[]);
   }
 
   // ── Sheet 2: Loan Obligations ────────────────────────────────────────────
@@ -551,19 +531,18 @@ router.get("/admin/users/:id/detail-sheet/download", requireAdmin, async (req, r
   ];
 
   for (const row of loanRows) {
-    ws2.addRow(row as ExcelJS.CellValue[]);
+    ws2.addRow(row.map(safeExcelCell) as ExcelJS.CellValue[]);
   }
 
-  const buf = await wb.xlsx.writeBuffer();
-
-  // Sanitise filename: replace whitespace with underscores
+  const buf = Buffer.from(await wb.xlsx.writeBuffer());
   const filename = `detail_sheet_${user.firstName}_${user.lastName}_${user.mobile}.xlsx`
     .replace(/\s+/g, "_");
 
-  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-  res.setHeader(
-    "Content-Type",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  setDownloadHeaders(
+    res,
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    filename,
+    { contentLength: buf.length },
   );
   res.send(buf);
 });

@@ -534,7 +534,7 @@ function DetailSheetModal({ user, open, onClose }: { user: User | null; open: bo
   });
 
   const handleDownload = () => {
-    window.open(`${BASE}/api/admin/users/${user!.id}/detail-sheet/download`, "_blank");
+    window.open(`${BASE}/api/admin/users/${user!.id}/detail-sheet/download`, "_blank", "noopener,noreferrer");
   };
 
   if (!user) return null;

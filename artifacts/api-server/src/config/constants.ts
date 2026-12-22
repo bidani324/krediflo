@@ -22,6 +22,8 @@
  * (i.e., local development without a `.env` file).  The server will log a
  * warning if this fallback is active in a non-development environment.
  */
+import crypto from "node:crypto";
+
 export const SESSION_CONFIG = {
   /** PostgreSQL table managed by connect-pg-simple for session storage. */
   TABLE_NAME: "user_sessions",
@@ -30,11 +32,10 @@ export const SESSION_CONFIG = {
   COOKIE_MAX_AGE_MS: 7 * 24 * 60 * 60 * 1000,
 
   /**
-   * Insecure development-only fallback secret.
-   * In production, `SESSION_SECRET` env var must always be set.
-   * @see environment-secrets skill for managing secrets in Replit.
+   * Ephemeral development-only fallback secret generated per boot.
+   * In production, `SESSION_SECRET` env var must always be set (enforced by env-check.ts).
    */
-  DEV_FALLBACK_SECRET: "nexgen-dev-secret-change-in-prod",
+  DEV_FALLBACK_SECRET: crypto.randomBytes(32).toString("hex"),
 } as const;
 
 /* ─── Password Hashing ────────────────────────────────────────────────────── */

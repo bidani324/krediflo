@@ -39,7 +39,7 @@ A high-end fintech platform for LAP, Home, Personal, and Business loan applicati
 - `GET /api/auth/me` — get current user profile
 
 ### Admin Auth
-- Default credentials: `admin@nexgen.in` / `admin@nexgen123`
+- Configure initial admin accounts directly in PostgreSQL (no default credentials shipped)
 - `POST /api/admin/auth/login` — admin login with email + password
 - `POST /api/admin/auth/logout`
 - `GET /api/admin/auth/me`

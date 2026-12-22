@@ -41,6 +41,8 @@ const DOC_LABELS: Record<string, string> = {
   pan_verification: 'PAN Verification',
   mca_data: 'MCA Data',
   bank_statement: 'Bank Statements',
+  bsa_analysis: 'Bank Analysis',
+  commercial_cibil: 'Commercial CIBIL',
   form_16: 'Form 16',
   itr: 'ITR',
 };
@@ -284,14 +286,19 @@ export default function LoanDetailScreen() {
         )}
         {primary ? (
           <KFButton
-            title={anyFetching ? 'Fetching documents…' : 'Fetch Documents'}
+            title={anyFetching ? 'Verifying CIBIL & PAN…' : 'Verify CIBIL & PAN'}
             icon="download-cloud"
             variant={documents.length === 0 ? 'gradient' : 'outline'}
             loading={fetchDocs.isPending || anyFetching}
             onPress={() =>
               fetchDocs.mutate(
                 { id: primary.id },
-                { onSettled: () => docsQuery.refetch() },
+                {
+                  onSettled: () => {
+                    void docsQuery.refetch();
+                    void loanQuery.refetch();
+                  },
+                },
               )
             }
             testID="button-fetch-docs"

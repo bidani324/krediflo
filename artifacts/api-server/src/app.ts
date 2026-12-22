@@ -102,24 +102,40 @@ app.use(
   }),
 );
 
+app.disable("x-powered-by");
+
 // ── 3c. CSRF origin enforcement ──────────────────────────────────────────── //
 // Session cookies use SameSite=None in production, so CORS alone does not stop
 // cross-site state-changing requests (simple form POSTs bypass preflight).
-// Reject any mutating request whose Origin header is present but not an
-// authorized origin. Same-origin and non-browser clients (no Origin) pass.
+// Reject any mutating request whose Origin (or Referer fallback) is present
+// but not an authorized origin. Same-origin and non-browser clients pass.
 app.use((req, res, next) => {
   if (!isProductionEnv) return next();
   const method = req.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return next();
-  const origin = req.headers.origin;
-  if (!origin) return next();
+  const rawOrigin = req.headers.origin;
+  let candidateOrigin = rawOrigin;
+  if (!candidateOrigin && req.headers.referer) {
+    try {
+      candidateOrigin = new URL(req.headers.referer).origin;
+    } catch {
+      return void res.status(403).json({ error: "Cross-origin request rejected" });
+    }
+  }
+  if (!candidateOrigin) return next();
   const replitDomains = (process.env.REPLIT_DOMAINS ?? "").split(",").filter(Boolean);
   const allowed =
-    PRODUCTION_ORIGIN_RE.test(origin) ||
-    replitDomains.some((d) => origin === `https://${d.trim()}`);
+    PRODUCTION_ORIGIN_RE.test(candidateOrigin) ||
+    replitDomains.some((d) => candidateOrigin === `https://${d.trim()}`);
   if (!allowed) {
     return void res.status(403).json({ error: "Cross-origin request rejected" });
   }
+  next();
+});
+
+// Prevent browsers, proxies, and service workers from caching API JSON/PII.
+app.use("/api", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
   next();
 });
 

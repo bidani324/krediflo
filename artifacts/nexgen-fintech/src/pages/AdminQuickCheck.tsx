@@ -135,15 +135,16 @@ function ResultPanel({ result, loading, label = "Result" }: ResultPanelProps) {
     );
   }
 
-  const ok = result.ok as boolean;
+  const ok = Boolean(result.ok);
+  const isPending = ok && Boolean(result.pending);
 
   return (
     <AnimatePresence mode="wait">
-      <motion.div key={ok ? "ok" : "err"} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
+      <motion.div key={isPending ? "pending" : ok ? "ok" : "err"} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
         {/* Status banner */}
-        <div className={`flex items-center gap-2 px-4 py-3 rounded-lg mb-4 text-sm font-medium ${ok ? "bg-cyan-50 text-cyan-800 dark:bg-cyan-900/20 dark:text-cyan-300" : "bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300"}`}>
-          {ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-          {ok ? `${label} fetched successfully` : `${label} fetch failed`}
+        <div className={`flex items-center gap-2 px-4 py-3 rounded-lg mb-4 text-sm font-medium ${isPending ? "bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-300" : ok ? "bg-cyan-50 text-cyan-800 dark:bg-cyan-900/20 dark:text-cyan-300" : "bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-300"}`}>
+          {isPending ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+          {isPending ? `${label} is processing…` : ok ? `${label} fetched successfully` : `${label} fetch failed`}
         </div>
 
         {/* Quick-summary chips */}
@@ -369,14 +370,34 @@ function McaTab() {
   async function handleFetch() {
     setLoading(true);
     setResult(null);
+    const normalizedCin = cin.trim().toUpperCase();
     try {
       const resp = await fetch(`${BASE}/api/admin/quick-check/mca`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ cinNumber: cin.trim().toUpperCase() }),
+        body: JSON.stringify({ cinNumber: normalizedCin }),
       });
-      setResult(await resp.json());
+      let data = (await resp.json()) as Record<string, unknown>;
+      if (!resp.ok || !data?.ok || !data?.pending || typeof data?.clientId !== "string") {
+        setResult(data);
+        return;
+      }
+
+      const clientId = data.clientId;
+      setResult(data);
+
+      const MAX_POLLS = 24;
+      for (let i = 0; i < MAX_POLLS; i++) {
+        await new Promise((r) => setTimeout(r, 5000));
+        const pollResp = await fetch(
+          `${BASE}/api/admin/quick-check/mca/${encodeURIComponent(clientId)}?cinNumber=${encodeURIComponent(normalizedCin)}`,
+          { credentials: "include" },
+        );
+        data = (await pollResp.json()) as Record<string, unknown>;
+        setResult(data);
+        if (!pollResp.ok || !data?.ok || !data?.pending) break;
+      }
     } catch (e: any) {
       setResult({ ok: false, error: e?.message ?? "Network error" });
     } finally {
@@ -414,7 +435,7 @@ function McaTab() {
           <CardTitle className="text-base">Response</CardTitle>
         </CardHeader>
         <CardContent>
-          <ResultPanel result={result} loading={loading} label="MCA Data" />
+          <ResultPanel result={result} loading={loading && !result} label="MCA Data" />
         </CardContent>
       </Card>
     </div>

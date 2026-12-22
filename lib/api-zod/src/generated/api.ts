@@ -543,6 +543,8 @@ export const GetApplicantDocumentsResponseItem = zod.object({
     "pan_verification",
     "mca_data",
     "bank_statement",
+    "bsa_analysis",
+    "commercial_cibil",
     "form_16",
     "itr",
   ]),

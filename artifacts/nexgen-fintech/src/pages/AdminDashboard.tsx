@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
-import { Users, TrendingUp, FileText, CheckCircle, Clock, Plus, ArrowRight, LayoutDashboard, Zap } from "lucide-react";
+import { Users, TrendingUp, FileText, CheckCircle, Clock, Plus, ArrowRight, LayoutDashboard, Zap, Code2 } from "lucide-react";
 import { format } from "date-fns";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -92,6 +92,11 @@ export default function AdminDashboard() {
             <Link href="/admin/quick-check">
               <Button variant="outline" className="border-cyan-300 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-900/20" data-testid="button-quick-check">
                 <Zap className="w-4 h-4 mr-2" /> Quick Check
+              </Button>
+            </Link>
+            <Link href="/admin/development">
+              <Button variant="outline" className="border-slate-300 dark:border-slate-700" data-testid="button-development">
+                <Code2 className="w-4 h-4 mr-2" /> Development
               </Button>
             </Link>
             <Link href="/admin/create">

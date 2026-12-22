@@ -786,7 +786,7 @@ components:
           type: integer
         docType:
           type: string
-          enum: [cibil_report, pan_verification, mca_data, bank_statement, form_16, itr]
+          enum: [cibil_report, pan_verification, mca_data, bank_statement, bsa_analysis, commercial_cibil, form_16, itr]
         status:
           type: string
           enum: [pending, fetching, fetched, failed]

@@ -14,6 +14,8 @@ export const DocumentDocType = {
   pan_verification: "pan_verification",
   mca_data: "mca_data",
   bank_statement: "bank_statement",
+  bsa_analysis: "bsa_analysis",
+  commercial_cibil: "commercial_cibil",
   form_16: "form_16",
   itr: "itr",
 } as const;

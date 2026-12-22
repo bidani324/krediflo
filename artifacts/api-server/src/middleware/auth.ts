@@ -11,37 +11,42 @@
  */
 
 import { Request, Response, NextFunction } from "express";
+import { eq } from "drizzle-orm";
+import { db, usersTable } from "@workspace/db";
+import { SESSION_COOKIE_NAME, SESSION_COOKIE_CLEAR_OPTIONS } from "../lib/session";
+
+async function ensureActiveUserSession(req: Request, res: Response): Promise<boolean> {
+  const userId = req.session.userId;
+  if (!userId) return false;
+  const [user] = await db
+    .select({ isActive: usersTable.isActive })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+  if (!user || !user.isActive) {
+    req.session.destroy(() => {
+      res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_CLEAR_OPTIONS);
+      res.status(401).json({ error: "Authentication required" });
+    });
+    return false;
+  }
+  return true;
+}
 
 /**
- * @description Express middleware that allows only authenticated portal users.
- *   Checks for `req.session.userId` (set on successful user login).
- *
- * Apply to any route that should be inaccessible to guests and admin-only
- * operators (e.g. `POST /api/loans`, `GET /api/profile/*`).
- *
- * @param {Request}      req  - Incoming HTTP request with session data.
- * @param {Response}     res  - Outgoing HTTP response.
- * @param {NextFunction} next - Passes control to the next handler.
- * @returns {void}
+ * @description Express middleware that allows only authenticated, active portal users.
  */
-export function requireUser(req: Request, res: Response, next: NextFunction): void {
+export async function requireUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   if (!req.session.userId) {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
+  if (!(await ensureActiveUserSession(req, res))) return;
   next();
 }
 
 /**
  * @description Express middleware that allows only authenticated admin operators.
- *   Checks for `req.session.adminId` (set on successful admin login).
- *
- * Apply to all `/api/admin/*` routes that manage users, loans, and system data.
- *
- * @param {Request}      req  - Incoming HTTP request with session data.
- * @param {Response}     res  - Outgoing HTTP response.
- * @param {NextFunction} next - Passes control to the next handler.
- * @returns {void}
  */
 export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   if (!req.session.adminId) {
@@ -52,21 +57,18 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction): v
 }
 
 /**
- * @description Express middleware that allows either an authenticated portal
- *   user OR an authenticated admin operator to proceed.
- *
- * Use for shared resources such as file uploads and loan reads where both
- * users (viewing their own loan) and admins (viewing any loan) require access.
- *
- * @param {Request}      req  - Incoming HTTP request with session data.
- * @param {Response}     res  - Outgoing HTTP response.
- * @param {NextFunction} next - Passes control to the next handler.
- * @returns {void}
+ * @description Express middleware that allows either an authenticated, active
+ *   portal user OR an authenticated admin operator to proceed.
  */
-export function requireUserOrAdmin(req: Request, res: Response, next: NextFunction): void {
-  if (!req.session.userId && !req.session.adminId) {
+export async function requireUserOrAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
+  if (req.session.adminId) {
+    next();
+    return;
+  }
+  if (!req.session.userId) {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
+  if (!(await ensureActiveUserSession(req, res))) return;
   next();
 }

@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BankStatementAnalyser } from "@/components/BankStatementAnalyser";
 import { BankAnalysisReport, isBankAnalysis, type BankAnalysis } from "@/components/BankAnalysisReport";
 import { useAuth } from "@/contexts/AuthContext";
+import { openSafeExternalUrl } from "@/lib/utils";
 
 type DocType = "cibil_report" | "pan_verification" | "mca_data";
 
@@ -396,7 +397,7 @@ export default function LoanDetail() {
       }
       const { redirectUrl } = data;
       toast({ title: "Consent link generated", description: "Share the link with the customer to approve bank data sharing." });
-      if (redirectUrl) window.open(redirectUrl, "_blank");
+      if (redirectUrl) openSafeExternalUrl(redirectUrl);
       setTimeout(() => refetch(), 3000);
     } catch {
       toast({ title: "Network error", variant: "destructive" });
@@ -656,7 +657,7 @@ export default function LoanDetail() {
                   size="sm"
                   variant="outline"
                   className="h-11 min-w-[44px] text-xs gap-1 border-cyan-200 text-cyan-700 hover:bg-cyan-50"
-                  onClick={() => window.open(doc.data.pdfLink ?? doc.data.credit_report_link ?? doc.data.report_link, "_blank")}
+                  onClick={() => openSafeExternalUrl(doc.data.pdfLink ?? doc.data.credit_report_link ?? doc.data.report_link)}
                 >
                   <ExternalLink className="w-3 h-3" />
                   Open
@@ -968,7 +969,7 @@ export default function LoanDetail() {
                               {storedRedirectUrl && (
                                 <button
                                   className="mt-1.5 text-xs text-blue-600 hover:underline flex items-center gap-1"
-                                  onClick={() => window.open(storedRedirectUrl, "_blank")}
+                                  onClick={() => openSafeExternalUrl(storedRedirectUrl)}
                                 >
                                   <ExternalLink className="w-3 h-3" />
                                   Open consent link

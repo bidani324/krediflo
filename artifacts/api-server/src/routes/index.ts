@@ -25,6 +25,7 @@ import surepassRouter  from "./surepass";
 import finpassRouter   from "./finpass";
 import adminUsersRouter     from "./admin-users";
 import adminQuickCheckRouter from "./admin-quick-check";
+import adminDevelopmentRouter from "./admin-development";
 import profileRouter         from "./profile";
 import uploadsRouter         from "./uploads";
 
@@ -51,6 +52,7 @@ router.use("/admin/auth",           limitPostsOnly(authLimiter), adminAuthRouter
 // GET document downloads and status polls stay on the generous global limiter.
 const limitVerificationPosts = limitPostsOnly(verificationLimiter);
 
+router.use("/admin/development",    adminDevelopmentRouter);
 router.use("/admin/quick-check",    limitVerificationPosts, adminQuickCheckRouter);
 router.use("/surepass",             limitVerificationPosts, surepassRouter);
 router.use("/finpass",              limitVerificationPosts, finpassRouter);

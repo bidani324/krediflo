@@ -37,10 +37,15 @@
  */
 
 import { Router, type IRouter, type Request, type Response } from "express";
+import ExcelJS from "exceljs";
 import { requireUser, requireAdmin, requireUserOrAdmin } from "../middleware/auth";
 import { assertLoanAccess, assertApplicantAccess } from "../middleware/ownership";
 import { customerDocumentData } from "../lib/customer-document-data";
-import { eq, desc, ilike, or, and, count, sum, inArray } from "drizzle-orm";
+import { triggerCibilAndPanFetch } from "../lib/surepass";
+import { logger } from "../lib/logger";
+import { safeExcelCell } from "../lib/safe-excel";
+import { setDownloadHeaders } from "../lib/safe-fetch";
+import { eq, desc, ilike, or, and, count, sum, inArray, gte, lt } from "drizzle-orm";
 import { db, loansTable, applicantsTable, documentsTable, loanUploadsTable } from "@workspace/db";
 import {
   ListLoansQueryParams,
@@ -214,12 +219,20 @@ async function getLoanWithApplicants(loanId: number, includeDocData = false) {
     .where(eq(loanUploadsTable.loanId, loanId))
     .orderBy(loanUploadsTable.uploadedAt);
 
+  const safeApplicants = includeDocData
+    ? applicants
+    : applicants.map((a) => ({ ...a, pan: maskPan(a.pan) }));
+
   return {
     ...formatLoan(loan),
-    applicants,
+    applicants: safeApplicants,
     documents,
     uploads,
   };
+}
+
+function maskPan(pan: string): string {
+  return pan.slice(0, 5).replace(/./g, "X") + pan.slice(5);
 }
 
 router.get("/loans", requireUserOrAdmin, async (req, res): Promise<void> => {
@@ -229,7 +242,9 @@ router.get("/loans", requireUserOrAdmin, async (req, res): Promise<void> => {
     return;
   }
   const { status, loanType, page, limit } = parsed.data;
-  const offset = ((page ?? 1) - 1) * (limit ?? 20);
+  const safePage = Math.max(1, page ?? 1);
+  const safeLimit = Math.min(100, Math.max(1, limit ?? 20));
+  const offset = (safePage - 1) * safeLimit;
 
   let query = db.select().from(loansTable).$dynamic();
   const conditions = [];
@@ -245,7 +260,7 @@ router.get("/loans", requireUserOrAdmin, async (req, res): Promise<void> => {
 
   const loans = await query
     .orderBy(desc(loansTable.createdAt))
-    .limit(limit ?? 20)
+    .limit(safeLimit)
     .offset(offset);
 
   const [{ total }] = await db
@@ -257,8 +272,8 @@ router.get("/loans", requireUserOrAdmin, async (req, res): Promise<void> => {
     ListLoansResponse.parse({
       loans: loans.map(formatLoan),
       total,
-      page: page ?? 1,
-      limit: limit ?? 20,
+      page: safePage,
+      limit: safeLimit,
     })
   );
 });
@@ -271,6 +286,19 @@ router.post("/loans", requireUser, async (req, res): Promise<void> => {
   }
 
   const { primaryApplicant, ...loanData } = parsed.data;
+  if (!Number.isFinite(loanData.loanAmount) || loanData.loanAmount <= 0 || !Number.isFinite(loanData.tenure) || loanData.tenure <= 0) {
+    res.status(400).json({ error: "Loan amount and tenure must be positive numbers" });
+    return;
+  }
+  const normalizedPan = primaryApplicant.pan.trim().toUpperCase();
+  if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(normalizedPan)) {
+    res.status(400).json({ error: "Invalid PAN format" });
+    return;
+  }
+  if (!/^[6-9]\d{9}$/.test(primaryApplicant.mobile.trim())) {
+    res.status(400).json({ error: "Invalid Indian mobile number" });
+    return;
+  }
 
   const [loan] = await db
     .insert(loansTable)
@@ -285,11 +313,11 @@ router.post("/loans", requireUser, async (req, res): Promise<void> => {
   await db.insert(applicantsTable).values({
     loanId: loan.id,
     applicantType: "primary",
-    firstName: primaryApplicant.firstName,
-    lastName: primaryApplicant.lastName,
-    email: primaryApplicant.email,
-    mobile: primaryApplicant.mobile,
-    pan: primaryApplicant.pan,
+    firstName: primaryApplicant.firstName.trim(),
+    lastName: primaryApplicant.lastName.trim(),
+    email: primaryApplicant.email.trim(),
+    mobile: primaryApplicant.mobile.trim(),
+    pan: normalizedPan,
     dateOfBirth: primaryApplicant.dateOfBirth,
     address: primaryApplicant.address,
   });
@@ -315,7 +343,10 @@ router.get("/loans/my", async (req, res): Promise<void> => {
         .from(applicantsTable)
         .where(eq(applicantsTable.loanId, loan.id))
         .orderBy(applicantsTable.createdAt);
-      return { ...formatLoan(loan), applicants };
+      return {
+        ...formatLoan(loan),
+        applicants: applicants.map((a) => ({ ...a, pan: maskPan(a.pan) })),
+      };
     })
   );
 
@@ -360,6 +391,14 @@ router.patch("/loans/:id", requireUserOrAdmin, async (req, res): Promise<void> =
   const updateData: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(parsed.data)) {
     if (v !== undefined) updateData[k] = typeof v === "number" ? String(v) : v;
+  }
+  if (parsed.data.loanAmount !== undefined && (!Number.isFinite(parsed.data.loanAmount) || parsed.data.loanAmount <= 0)) {
+    res.status(400).json({ error: "Loan amount must be positive" });
+    return;
+  }
+  if (parsed.data.tenure !== undefined && (!Number.isFinite(parsed.data.tenure) || parsed.data.tenure <= 0)) {
+    res.status(400).json({ error: "Tenure must be positive" });
+    return;
   }
 
   const [loan] = await db
@@ -444,7 +483,7 @@ router.post("/loans/:id/applicants", requireUserOrAdmin, async (req, res): Promi
     })
     .returning();
 
-  res.status(201).json(applicant);
+  res.status(201).json(req.session.adminId ? applicant : { ...applicant, pan: maskPan(applicant.pan) });
 });
 
 router.get("/applicants/:id", requireUserOrAdmin, async (req, res): Promise<void> => {
@@ -466,7 +505,8 @@ router.get("/applicants/:id", requireUserOrAdmin, async (req, res): Promise<void
     return;
   }
 
-  res.json(GetApplicantResponse.parse(applicant));
+  const safeApplicant = req.session.adminId ? applicant : { ...applicant, pan: maskPan(applicant.pan) };
+  res.json(GetApplicantResponse.parse(safeApplicant));
 });
 
 router.patch("/applicants/:id", requireUserOrAdmin, async (req, res): Promise<void> => {
@@ -495,7 +535,8 @@ router.patch("/applicants/:id", requireUserOrAdmin, async (req, res): Promise<vo
     return;
   }
 
-  res.json(UpdateApplicantResponse.parse(applicant));
+  const safeApplicant = req.session.adminId ? applicant : { ...applicant, pan: maskPan(applicant.pan) };
+  res.json(UpdateApplicantResponse.parse(safeApplicant));
 });
 
 router.delete("/applicants/:id", requireUserOrAdmin, async (req, res): Promise<void> => {
@@ -548,118 +589,13 @@ router.post("/applicants/:id/fetch-docs", requireUserOrAdmin, async (req, res): 
     return;
   }
 
-  const docTypes = ["cibil_report", "pan_verification", "mca_data", "bank_statement"] as const;
-  const docsTriggered: string[] = [];
-
-  for (const docType of docTypes) {
-    const existing = await db
-      .select()
-      .from(documentsTable)
-      .where(
-        and(
-          eq(documentsTable.applicantId, params.data.id),
-          eq(documentsTable.docType, docType)
-        )
-      )
-      .then((r) => r[0]);
-
-    if (existing) {
-      await db
-        .update(documentsTable)
-        .set({ status: "fetching" })
-        .where(eq(documentsTable.id, existing.id));
-    } else {
-      await db
-        .insert(documentsTable)
-        .values({
-          applicantId: params.data.id,
-          docType,
-          status: "fetching",
-        });
-    }
-    docsTriggered.push(docType);
-  }
-
-  setTimeout(async () => {
-    const cibilScore = Math.floor(Math.random() * 300) + 600;
-    const allDocs = await db
-      .select()
-      .from(documentsTable)
-      .where(eq(documentsTable.applicantId, params.data.id));
-
-    for (const doc of allDocs) {
-      const success = Math.random() > 0.1;
-      let mockData: Record<string, unknown> = {};
-
-      if (doc.docType === "cibil_report") {
-        mockData = {
-          score: cibilScore,
-          bureau: "TransUnion CIBIL",
-          reportDate: new Date().toISOString(),
-          accounts: 3,
-          activeAccounts: 2,
-        };
-      } else if (doc.docType === "pan_verification") {
-        mockData = {
-          name: `${applicant.firstName} ${applicant.lastName}`,
-          pan: applicant.pan,
-          status: "VALID",
-          verifiedAt: new Date().toISOString(),
-        };
-      } else if (doc.docType === "mca_data") {
-        mockData = {
-          companyStatus: "Active",
-          cin: "U12345MH2020PTC123456",
-          directors: [],
-        };
-      } else if (doc.docType === "bank_statement") {
-        mockData = {
-          bankName: "HDFC Bank",
-          accountType: "Savings",
-          avgBalance: Math.floor(Math.random() * 500000) + 50000,
-          months: 6,
-        };
-      }
-
-      await db
-        .update(documentsTable)
-        .set({
-          status: success ? "fetched" : "failed",
-          data: mockData,
-          fetchedAt: new Date(),
-        })
-        .where(eq(documentsTable.id, doc.id));
-    }
-
-    await db
-      .update(applicantsTable)
-      .set({
-        cibilScore,
-        cibilStatus: cibilScore >= 750 ? "Excellent" : cibilScore >= 650 ? "Good" : "Fair",
-        panVerified: true,
-        docsLastFetchedAt: new Date(),
-        bankStatementsStatus: "fetched",
-      })
-      .where(eq(applicantsTable.id, params.data.id));
-
-    const loanApplicants = await db
-      .select()
-      .from(applicantsTable)
-      .where(eq(applicantsTable.loanId, applicant.loanId));
-
-    const allFetched = loanApplicants.every((a) => a.docsLastFetchedAt);
-    if (allFetched) {
-      await db
-        .update(loansTable)
-        .set({ status: "docs_procured" })
-        .where(eq(loansTable.id, applicant.loanId));
-    }
-  }, 3000);
+  const docsTriggered = await triggerCibilAndPanFetch(applicant);
 
   res.json(
     FetchApplicantDocsResponse.parse({
       success: true,
-      message: "Document fetch initiated. Results will be available in a few seconds.",
+      message:
+        "CIBIL and PAN verification initiated. MCA requires a CIN and bank statements require Account Aggregator consent.",
       docsTriggered,
     })
   );
@@ -675,16 +611,24 @@ router.get("/applicants/:id/documents", requireUserOrAdmin, async (req, res): Pr
   if (!(await assertApplicantAccess(req, res, params.data.id))) return;
 
   const docs = await db
-    .select()
+    .select({
+      id: documentsTable.id,
+      applicantId: documentsTable.applicantId,
+      docType: documentsTable.docType,
+      status: documentsTable.status,
+      data: documentsTable.data,
+      fetchedAt: documentsTable.fetchedAt,
+      createdAt: documentsTable.createdAt,
+    })
     .from(documentsTable)
     .where(eq(documentsTable.applicantId, params.data.id))
     .orderBy(documentsTable.createdAt);
 
   // Data minimization: raw vendor payloads (document `data`) are admin-only;
-  // customers receive document metadata/status only.
+  // customers may still read their own in-house BSA report.
   const projected = req.session.adminId
     ? docs
-    : docs.map((d) => ({ ...d, data: null }));
+    : docs.map((d) => ({ ...d, data: customerDocumentData(d.docType, d.data) }));
 
   res.json(GetApplicantDocumentsResponse.parse(projected));
 });
@@ -698,7 +642,7 @@ router.get("/loans/:id/export", requireUserOrAdmin, async (req, res): Promise<vo
   }
   if (!(await assertLoanAccess(req, res, params.data.id))) return;
 
-  const loan = await getLoanWithApplicants(params.data.id);
+  const loan = await getLoanWithApplicants(params.data.id, !!req.session.adminId);
   if (!loan) {
     res.status(404).json({ error: "Loan not found" });
     return;
@@ -707,11 +651,141 @@ router.get("/loans/:id/export", requireUserOrAdmin, async (req, res): Promise<vo
   res.json(
     ExportLoanPackageResponse.parse({
       success: true,
-      message: `Bank-ready package for loan #${params.data.id} prepared. Contains ${loan.applicants.length} applicant(s) with all associated documents.`,
-      exportUrl: null,
+      message: `Bank-ready package for loan #${params.data.id} prepared. Contains ${loan.applicants.length} applicant(s) with ${loan.documents.length} document record(s) and ${loan.uploads.length} upload(s).`,
+      exportUrl: `/api/loans/${params.data.id}/export/download`,
       exportedAt: new Date().toISOString(),
     })
   );
+});
+
+router.get("/loans/:id/export/download", requireUserOrAdmin, async (req, res): Promise<void> => {
+  const id = parseId(req.params.id);
+  const params = ExportLoanPackageParams.safeParse({ id });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  if (!(await assertLoanAccess(req, res, params.data.id))) return;
+
+  const isAdmin = !!req.session.adminId;
+  const loan = await getLoanWithApplicants(params.data.id, isAdmin);
+  if (!loan) {
+    res.status(404).json({ error: "Loan not found" });
+    return;
+  }
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Krediflo";
+
+  const summary = wb.addWorksheet("Loan Summary");
+  summary.columns = [{ header: "Field", key: "field", width: 24 }, { header: "Value", key: "value", width: 42 }];
+  summary.addRows([
+    { field: "Loan ID", value: `KF-${String(loan.id).padStart(5, "0")}` },
+    { field: "Loan Type", value: loan.loanType.toUpperCase() },
+    { field: "Status", value: loan.status },
+    { field: "Loan Amount (INR)", value: loan.loanAmount },
+    { field: "Tenure (months)", value: loan.tenure },
+    { field: "Interest Rate (%)", value: loan.interestRate ?? "" },
+    { field: "Purpose", value: safeExcelCell(loan.purpose) },
+    { field: "Property Value (INR)", value: loan.propertyValue ?? "" },
+    { field: "Property Address", value: safeExcelCell(loan.propertyAddress) },
+    { field: "Annual Income (INR)", value: loan.annualIncome ?? "" },
+    { field: "Employment Type", value: safeExcelCell(loan.employmentType) },
+    { field: "Company Name", value: safeExcelCell(loan.companyName) },
+    { field: "Notes", value: safeExcelCell(loan.notes) },
+    { field: "Created At", value: loan.createdAt.toISOString() },
+    { field: "Updated At", value: loan.updatedAt.toISOString() },
+  ]);
+
+  const applicantsSheet = wb.addWorksheet("Applicants");
+  applicantsSheet.columns = [
+    { header: "ID", key: "id", width: 8 },
+    { header: "Type", key: "applicantType", width: 14 },
+    { header: "Name", key: "name", width: 26 },
+    { header: "Email", key: "email", width: 28 },
+    { header: "Mobile", key: "mobile", width: 16 },
+    { header: "PAN", key: "pan", width: 16 },
+    { header: "DOB", key: "dateOfBirth", width: 14 },
+    { header: "CIBIL Score", key: "cibilScore", width: 12 },
+    { header: "CIBIL Status", key: "cibilStatus", width: 14 },
+    { header: "PAN Verified", key: "panVerified", width: 14 },
+    { header: "MCA Verified", key: "mcaVerified", width: 14 },
+    { header: "Bank Status", key: "bankStatementsStatus", width: 16 },
+  ];
+  for (const a of loan.applicants) {
+    applicantsSheet.addRow({
+      id: a.id,
+      applicantType: a.applicantType,
+      name: safeExcelCell(`${a.firstName} ${a.lastName}`.trim()),
+      email: safeExcelCell(a.email),
+      mobile: safeExcelCell(a.mobile),
+      pan: isAdmin ? a.pan : maskPan(a.pan),
+      dateOfBirth: safeExcelCell(a.dateOfBirth),
+      cibilScore: a.cibilScore ?? "",
+      cibilStatus: safeExcelCell(a.cibilStatus),
+      panVerified: a.panVerified ? "Yes" : "No",
+      mcaVerified: a.mcaVerified ? "Yes" : "No",
+      bankStatementsStatus: safeExcelCell(a.bankStatementsStatus),
+    });
+  }
+
+  const docsSheet = wb.addWorksheet("Documents");
+  docsSheet.columns = [
+    { header: "ID", key: "id", width: 8 },
+    { header: "Applicant ID", key: "applicantId", width: 14 },
+    { header: "Document Type", key: "docType", width: 20 },
+    { header: "Status", key: "status", width: 14 },
+    { header: "File Name", key: "fileName", width: 32 },
+    { header: "Has File", key: "hasFile", width: 10 },
+    { header: "Fetched At", key: "fetchedAt", width: 24 },
+  ];
+  for (const d of loan.documents) {
+    docsSheet.addRow({
+      id: d.id,
+      applicantId: d.applicantId,
+      docType: d.docType,
+      status: d.status,
+      fileName: safeExcelCell(d.fileName),
+      hasFile: d.hasFile ? "Yes" : "No",
+      fetchedAt: d.fetchedAt ? d.fetchedAt.toISOString() : "",
+    });
+  }
+
+  const uploadsSheet = wb.addWorksheet("Uploads");
+  uploadsSheet.columns = [
+    { header: "ID", key: "id", width: 8 },
+    { header: "Label", key: "docLabel", width: 22 },
+    { header: "File Name", key: "fileName", width: 32 },
+    { header: "MIME Type", key: "mimeType", width: 28 },
+    { header: "Size (bytes)", key: "fileSize", width: 14 },
+    { header: "Uploaded At", key: "uploadedAt", width: 24 },
+  ];
+  for (const u of loan.uploads) {
+    uploadsSheet.addRow({
+      id: u.id,
+      docLabel: safeExcelCell(u.docLabel),
+      fileName: safeExcelCell(u.fileName),
+      mimeType: safeExcelCell(u.mimeType),
+      fileSize: u.fileSize,
+      uploadedAt: u.uploadedAt.toISOString(),
+    });
+  }
+
+  for (const sheet of [summary, applicantsSheet, docsSheet, uploadsSheet]) {
+    sheet.views = [{ state: "frozen", ySplit: 1 }];
+    sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0C1830" } };
+  }
+
+  const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+  const fileName = `krediflo_loan_${loan.id}_package.xlsx`;
+  setDownloadHeaders(
+    res,
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    fileName,
+    { contentLength: buffer.length },
+  );
+  res.send(buffer);
 });
 
 router.get("/admin/dashboard", requireAdmin, async (_req, res): Promise<void> => {
@@ -775,13 +849,12 @@ router.get("/admin/loans", requireAdmin, async (req, res): Promise<void> => {
   }
 
   const { status, search, page, limit } = parsed.data;
-  const offset = ((page ?? 1) - 1) * (limit ?? 20);
+  const safePage = Math.max(1, page ?? 1);
+  const safeLimit = Math.min(100, Math.max(1, limit ?? 20));
+  const offset = (safePage - 1) * safeLimit;
   const conditions = [];
 
   if (status) conditions.push(eq(loansTable.status, status as any));
-
-  let loans;
-  let total = 0;
 
   if (search) {
     const matchingApplicants = await db
@@ -796,43 +869,31 @@ router.get("/admin/loans", requireAdmin, async (req, res): Promise<void> => {
         )
       );
 
-    const loanIds = matchingApplicants.map((a) => a.loanId);
-    if (loanIds.length === 0) {
+    const uniqueLoanIds = [...new Set(matchingApplicants.map((a) => a.loanId))];
+    if (uniqueLoanIds.length === 0) {
       res.json(
-        AdminListLoansResponse.parse({ loans: [], total: 0, page: page ?? 1, limit: limit ?? 20 })
+        AdminListLoansResponse.parse({ loans: [], total: 0, page: safePage, limit: safeLimit })
       );
       return;
     }
 
-    const uniqueLoanIds = [...new Set(loanIds)];
-    loans = await db
-      .select()
-      .from(loansTable)
-      .where(
-        conditions.length > 0
-          ? and(...conditions)
-          : undefined
-      )
-      .orderBy(desc(loansTable.createdAt))
-      .limit(limit ?? 20)
-      .offset(offset)
-      .then((r) => r.filter((l) => uniqueLoanIds.includes(l.id)));
-    total = loans.length;
-  } else {
-    loans = await db
-      .select()
-      .from(loansTable)
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(desc(loansTable.createdAt))
-      .limit(limit ?? 20)
-      .offset(offset);
-
-    const [{ cnt }] = await db
-      .select({ cnt: count() })
-      .from(loansTable)
-      .where(conditions.length > 0 ? and(...conditions) : undefined);
-    total = cnt;
+    conditions.push(inArray(loansTable.id, uniqueLoanIds));
   }
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const loans = await db
+    .select()
+    .from(loansTable)
+    .where(whereClause)
+    .orderBy(desc(loansTable.createdAt))
+    .limit(safeLimit)
+    .offset(offset);
+
+  const [{ cnt: total }] = await db
+    .select({ cnt: count() })
+    .from(loansTable)
+    .where(whereClause);
 
   const loansWithApplicants = await Promise.all(
     loans.map(async (loan) => {
@@ -849,8 +910,8 @@ router.get("/admin/loans", requireAdmin, async (req, res): Promise<void> => {
     AdminListLoansResponse.parse({
       loans: loansWithApplicants,
       total,
-      page: page ?? 1,
-      limit: limit ?? 20,
+      page: safePage,
+      limit: safeLimit,
     })
   );
 });
@@ -889,14 +950,9 @@ router.post("/admin/create-application", requireAdmin, async (req, res): Promise
     .returning();
 
   if (fetchDocs) {
-    const docTypes = ["cibil_report", "pan_verification", "mca_data", "bank_statement"] as const;
-    for (const docType of docTypes) {
-      await db.insert(documentsTable).values({
-        applicantId: applicant.id,
-        docType,
-        status: "fetching",
-      });
-    }
+    void triggerCibilAndPanFetch(applicant).catch((err) => {
+      logger.error({ err, applicantId: applicant.id }, "Failed to trigger initial document fetch");
+    });
   }
 
   res.status(201).json({
@@ -906,29 +962,42 @@ router.post("/admin/create-application", requireAdmin, async (req, res): Promise
 });
 
 router.get("/stats/overview", requireAdmin, async (_req, res): Promise<void> => {
-  const [totals] = await db
-    .select({ total: count(), totalValue: sum(loansTable.loanAmount) })
-    .from(loansTable);
+  const now = new Date();
+  const currentMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const prevMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
 
-  const [approved] = await db
-    .select({ cnt: count() })
-    .from(loansTable)
-    .where(eq(loansTable.status, "approved"));
-
-  const [docsComplete] = await db
-    .select({ cnt: count() })
-    .from(loansTable)
-    .where(
-      or(
-        eq(loansTable.status, "docs_procured"),
-        eq(loansTable.status, "under_review"),
-        eq(loansTable.status, "sent_to_bank"),
-        eq(loansTable.status, "approved")
-      )
-    );
+  const [[totals], [approved], [docsComplete], [currentMonth], [prevMonth]] = await Promise.all([
+    db.select({ total: count(), totalValue: sum(loansTable.loanAmount) }).from(loansTable),
+    db.select({ cnt: count() }).from(loansTable).where(eq(loansTable.status, "approved")),
+    db
+      .select({ cnt: count() })
+      .from(loansTable)
+      .where(
+        or(
+          eq(loansTable.status, "docs_procured"),
+          eq(loansTable.status, "under_review"),
+          eq(loansTable.status, "sent_to_bank"),
+          eq(loansTable.status, "approved")
+        )
+      ),
+    db
+      .select({ cnt: count() })
+      .from(loansTable)
+      .where(gte(loansTable.createdAt, currentMonthStart)),
+    db
+      .select({ cnt: count() })
+      .from(loansTable)
+      .where(and(gte(loansTable.createdAt, prevMonthStart), lt(loansTable.createdAt, currentMonthStart))),
+  ]);
 
   const totalLoans = totals.total || 0;
   const totalValue = parseFloat(totals.totalValue ?? "0");
+  const currCnt = currentMonth.cnt || 0;
+  const prevCnt = prevMonth.cnt || 0;
+  const monthlyGrowth =
+    prevCnt === 0
+      ? currCnt > 0 ? 100 : 0
+      : Math.round(((currCnt - prevCnt) / prevCnt) * 1000) / 10;
 
   res.json(
     GetStatsOverviewResponse.parse({
@@ -936,7 +1005,7 @@ router.get("/stats/overview", requireAdmin, async (_req, res): Promise<void> => 
       totalValue,
       averageLoanAmount: totalLoans > 0 ? totalValue / totalLoans : 0,
       approvalRate: totalLoans > 0 ? (approved.cnt / totalLoans) * 100 : 0,
-      monthlyGrowth: 12.5,
+      monthlyGrowth,
       docsCompletionRate: totalLoans > 0 ? (docsComplete.cnt / totalLoans) * 100 : 0,
     })
   );

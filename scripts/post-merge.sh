@@ -2,7 +2,7 @@
 set -e
 
 pnpm install --frozen-lockfile
-pnpm --filter db push-force
+pnpm --filter @workspace/db run push-force
 
 # connect-pg-simple manages user_sessions outside of Drizzle schema.
 # Recreate it with IF NOT EXISTS so it survives push-force drops.

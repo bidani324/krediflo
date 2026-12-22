@@ -11,6 +11,7 @@
  */
 
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { API_ROUTES } from "@/config/constants";
 
 /* ─── Domain Types ────────────────────────────────────────────────────────── */
@@ -163,32 +164,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refreshAdmin();
   }, []);
 
-  /**
-   * @description Calls `POST /api/auth/logout` to destroy the server-side
-   *   session, then clears the local user state.
-   *
-   * @returns {Promise<void>}
-   */
-  async function logoutUser(): Promise<void> {
-    await fetch(API_ROUTES.USER_LOGOUT, {
-      method: "POST",
-      credentials: "include",
-    });
-    setUser(null);
+  const queryClient = useQueryClient();
+
+  function clearClientCaches() {
+    queryClient.clear();
+    if (typeof navigator !== "undefined" && navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: "CLEAR_CACHES" });
+    }
   }
 
-  /**
-   * @description Calls `POST /api/admin/auth/logout` to destroy the server-side
-   *   admin session, then clears local admin state.
-   *
-   * @returns {Promise<void>}
-   */
+  async function logoutUser(): Promise<void> {
+    try {
+      await fetch(API_ROUTES.USER_LOGOUT, {
+        method: "POST",
+        credentials: "include",
+      });
+    } finally {
+      clearClientCaches();
+      setUser(null);
+    }
+  }
+
   async function logoutAdmin(): Promise<void> {
-    await fetch(API_ROUTES.ADMIN_LOGOUT, {
-      method: "POST",
-      credentials: "include",
-    });
-    setAdmin(null);
+    try {
+      await fetch(API_ROUTES.ADMIN_LOGOUT, {
+        method: "POST",
+        credentials: "include",
+      });
+    } finally {
+      clearClientCaches();
+      setAdmin(null);
+    }
   }
 
   return (
