@@ -21,12 +21,19 @@ const API_ITEMS = [
   { key: "mca",     label: "MCA Company",      sub: "Instant Verify",       Icon: Building2  },
 ];
 
-export function ApiStatusBar({ highlightMca = false }: { highlightMca?: boolean }) {
+export function ApiStatusBar({
+  highlightMca = false,
+  showMca = true,
+}: {
+  highlightMca?: boolean;
+  showMca?: boolean;
+}) {
+  const items = showMca ? API_ITEMS : API_ITEMS.filter((item) => item.key !== "mca");
   return (
     <section className="bg-[#040f1f] border-y border-cyan-900/30 py-4">
       <div className="container mx-auto px-4">
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-8 flex-wrap">
-          {API_ITEMS.map(({ key, label, sub, Icon }) => {
+          {items.map(({ key, label, sub, Icon }) => {
             const hi = key === "mca" && highlightMca;
             return (
               <div key={key} className="flex items-center gap-2.5">
@@ -367,7 +374,7 @@ export function LTVEstimator() {
   };
 
   return (
-    <section className="py-24 bg-background">
+    <section id="ltv-estimator" className="py-24 bg-background scroll-mt-20">
       <div className="container mx-auto px-4">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
@@ -397,10 +404,13 @@ export function LTVEstimator() {
                 <div>
                   <Label className="text-xs text-muted-foreground mb-1.5 block">Property Type</Label>
                   <div className="flex gap-2 h-11">
-                    {(["residential", "commercial"] as const).map((t) => (
-                      <button key={t} onClick={() => setPropType(t)}
-                        className={`flex-1 rounded-lg border text-xs font-semibold capitalize transition-all ${propType === t ? "bg-cyan-500 text-slate-950 border-cyan-500" : "border-border text-muted-foreground hover:border-cyan-400"}`}>
-                        {t}
+                    {([
+                      { key: "residential", label: "Residential" },
+                      { key: "commercial", label: "Commercial" },
+                    ] as const).map((t) => (
+                      <button key={t.key} type="button" onClick={() => setPropType(t.key)}
+                        className={`flex-1 rounded-lg border text-xs font-semibold transition-all ${propType === t.key ? "bg-cyan-500 text-slate-950 border-cyan-500" : "border-border text-muted-foreground hover:border-cyan-400"}`}>
+                        {t.label}
                       </button>
                     ))}
                   </div>
@@ -514,7 +524,7 @@ export function EligibilityMeter({ type }: { type: "business" | "personal" }) {
   };
 
   return (
-    <section className="py-24 bg-[#030d1a]">
+    <section id="eligibility-engine" className="py-24 bg-[#030d1a] scroll-mt-20">
       <div className="container mx-auto px-4">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
@@ -528,8 +538,8 @@ export function EligibilityMeter({ type }: { type: "business" | "personal" }) {
           </h2>
           <p className="text-slate-400 max-w-xl mx-auto">
             {isBusiness
-              ? "Monthly revenue + business vintage — our engine models your max loan in seconds."
-              : "Enter your income. We calculate your eligibility instantly — no CIBIL pull required."}
+              ? "Monthly revenue + business vintage — our engine models your max loan in seconds (no credit score impact)."
+              : "Enter your income. Indicative estimate runs locally — zero CIBIL pull required."}
           </p>
         </motion.div>
 
@@ -548,7 +558,7 @@ export function EligibilityMeter({ type }: { type: "business" | "personal" }) {
                       <Label className="text-xs text-slate-400 mb-1.5 block">Business Vintage (years)</Label>
                       <div className="flex gap-2">
                         {[["1","1"], ["2","2"], ["3","3"], ["5","5"], ["7+","7"]].map(([label, val]) => (
-                          <button key={val} onClick={() => setVintage(val)}
+                          <button key={val} type="button" onClick={() => setVintage(val)}
                             className={`flex-1 h-11 rounded-lg border text-sm font-semibold transition-all ${vintage === val ? "bg-cyan-500 text-slate-950 border-cyan-500" : "border-slate-700 text-slate-400 hover:border-cyan-600"}`}>
                             {label}y
                           </button>
@@ -566,17 +576,20 @@ export function EligibilityMeter({ type }: { type: "business" | "personal" }) {
                     <div>
                       <Label className="text-xs text-slate-400 mb-1.5 block">Employment Type</Label>
                       <div className="flex gap-2">
-                        {(["salaried", "self-employed"] as const).map((t) => (
-                          <button key={t} onClick={() => setEmpType(t)}
-                            className={`flex-1 h-11 rounded-lg border text-sm font-semibold capitalize transition-all ${empType === t ? "bg-cyan-500 text-slate-950 border-cyan-500" : "border-slate-700 text-slate-400 hover:border-cyan-600"}`}>
-                            {t}
+                        {([
+                          { key: "salaried", label: "Salaried" },
+                          { key: "self-employed", label: "Self-Employed" },
+                        ] as const).map((t) => (
+                          <button key={t.key} type="button" onClick={() => setEmpType(t.key)}
+                            className={`flex-1 h-11 rounded-lg border text-sm font-semibold transition-all ${empType === t.key ? "bg-cyan-500 text-slate-950 border-cyan-500" : "border-slate-700 text-slate-400 hover:border-cyan-600"}`}>
+                            {t.label}
                           </button>
                         ))}
                       </div>
                       {empType === "self-employed" && (
                         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }}
                           className="text-[11px] text-amber-400 mt-2 font-medium">
-                          Self-employed: ITR + MCA verification via Krediflo Instant Verification Engine (auto-fetched)
+                          Self-employed: ITR + banking verification (with your consent during application)
                         </motion.p>
                       )}
                     </div>
@@ -662,7 +675,7 @@ export function SyncProfileCTA({
                 Sync Profile &amp; Apply <ArrowRight className="w-5 h-5" />
               </Button>
             </Link>
-            <Link href="/login">
+            <Link href="/#eligibility">
               <Button size="lg" variant="outline" className="w-full sm:w-auto px-8 h-13 text-base border-slate-600 text-slate-200 hover:bg-slate-800">
                 Check Eligibility
               </Button>

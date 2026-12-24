@@ -23,7 +23,7 @@ export type ApiHttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export interface BuiltInApiDefinition {
   key: string;
-  provider: Exclude<ApiProvider, "custom">;
+  provider: ApiProvider;
   label: string;
   description: string;
   method: ApiHttpMethod;
@@ -148,6 +148,26 @@ export const BUILT_IN_API_CONFIGS: readonly BuiltInApiDefinition[] = [
     authType: "header_key_secret",
     envKeyName: "COMM_CIBIL_API_KEY",
     envSecretName: "COMM_CIBIL_API_SECRET",
+  },
+  {
+    key: "otp_sms_gateway",
+    provider: "custom",
+    label: "OTP SMS / WhatsApp Gateway Webhook",
+    description: "Optional POST webhook for open-source or commercial SMS/WhatsApp OTP delivery (e.g. MSG91, Twilio, Fast2SMS, ntfy, or self-hosted relay). Receives { mobile, otp, purpose, message }.",
+    method: "POST",
+    defaultUrl: process.env.OTP_GATEWAY_URL?.trim() || "",
+    authType: "bearer",
+    envKeyName: "OTP_GATEWAY_API_KEY",
+  },
+  {
+    key: "otp_email_gateway",
+    provider: "custom",
+    label: "OTP Email Gateway Webhook",
+    description: "Optional POST webhook for open-source SMTP/email relays (e.g. Mailpit, Postal, Resend, Listmonk) to send OTP codes or password resets. Receives { email, mobile, otp, purpose, message }.",
+    method: "POST",
+    defaultUrl: process.env.OTP_EMAIL_GATEWAY_URL?.trim() || "",
+    authType: "bearer",
+    envKeyName: "OTP_EMAIL_GATEWAY_API_KEY",
   },
 ] as const;
 

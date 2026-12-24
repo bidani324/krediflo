@@ -18,11 +18,11 @@ export function MobileHome({ products, steps }: { products: Product[]; steps: St
         <span className="kf-badge"><Zap className="h-3 w-3" /> DSA Partner — 40+ Banks &amp; NBFCs</span>
         <h1 className="kf-hero-title">Seamless Data.<br /><span>Effortless Credit.</span></h1>
         <p className="kf-hero-sub">Real-time CIBIL, Account Aggregator and MCA verification — no PDFs, no branch visits.</p>
-        <Link href="/apply" className="kf-btn kf-btn-grad" data-testid="button-check-eligibility">
+        <a href="#eligibility" className="kf-btn kf-btn-grad" data-testid="button-check-eligibility">
           Check Eligibility <ArrowRight className="h-4 w-4" />
-        </Link>
+        </a>
         <Link href="/dashboard" className="kf-btn kf-btn-outline" data-testid="button-track-applications">
-          <Activity className="h-4 w-4" /> Track My Applications
+          <Activity className="h-4 w-4" /> Track My Application
         </Link>
       </section>
 

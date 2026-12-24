@@ -4,6 +4,10 @@ import { Briefcase, ArrowRight, Building2, Zap, ShieldCheck, TrendingUp } from "
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ApiStatusBar, DocChecklist, EligibilityMeter, SyncProfileCTA } from "./products/ProductBlocks";
+import { SeoHead } from "@/components/SeoHead";
+import { AprDisclosureCard, FaqSection } from "@/components/FaqSection";
+import { SmartEmiCalculator } from "@/components/SmartCalculators";
+import { PRODUCT_APR_SPECS, PRODUCT_FAQS } from "@/data/site-data";
 
 const MCA_POWERS = [
   {
@@ -32,12 +36,21 @@ const MCA_POWERS = [
 export default function BusinessLoanPage() {
   return (
     <div className="flex flex-col w-full pb-20">
+      <SeoHead
+        title="Business Loan — Starting 11.00% p.a."
+        description="Unsecured business loans up to ₹75L+ with consent-based MCA21 verification, Account Aggregator banking analysis, EMI calculator, and transparent fee disclosures."
+        path="/business-loan"
+      />
 
       {/* ── Hero ─────────────────────────────────────────────────────────────── */}
       <section className="relative w-full bg-[#030d1a] py-24 lg:py-36 overflow-hidden">
         <div
-          className="absolute inset-0 bg-cover bg-center opacity-[0.07]"
-          style={{ backgroundImage: "url('https://images.unsplash.com/photo-1497366216548-37526070297c?q=80&w=2069&auto=format&fit=crop')" }}
+          className="absolute inset-0 opacity-40"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 20% 25%, rgba(0,210,255,0.20), transparent 40%), radial-gradient(circle at 80% 70%, rgba(245,158,11,0.14), transparent 45%), linear-gradient(rgba(148,163,184,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.06) 1px, transparent 1px)",
+            backgroundSize: "100% 100%, 100% 100%, 48px 48px, 48px 48px",
+          }}
         />
         <div className="absolute inset-0 bg-gradient-to-br from-cyan-900/20 via-transparent to-amber-900/10" />
         <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-[#030d1a] to-transparent" />
@@ -86,11 +99,11 @@ export default function BusinessLoanPage() {
                   MCA-Verified Eligibility Check
                 </Button>
               </Link>
-              <Link href="/apply">
+              <a href="#eligibility-engine">
                 <Button size="lg" variant="outline" className="h-13 px-8 border-slate-600 text-slate-200 hover:bg-slate-800">
                   Check Eligibility ↓
                 </Button>
-              </Link>
+              </a>
             </motion.div>
 
             <motion.div
@@ -152,6 +165,25 @@ export default function BusinessLoanPage() {
           </div>
         </div>
       </section>
+
+      {/* ── Business Loan EMI Calculator ─────────────────────────────────────── */}
+      <section className="py-16 bg-slate-50 dark:bg-slate-900/20">
+        <div className="container mx-auto px-4 max-w-2xl">
+          <SmartEmiCalculator
+            defaultPrincipal={1500000}
+            defaultRate={12.5}
+            defaultTenure={36}
+            maxPrincipal={20000000}
+            maxTenure={84}
+            title="Business Loan EMI Calculator"
+            description="Estimate monthly working capital repayments and download a CSV schedule."
+          />
+        </div>
+      </section>
+
+      {/* ── APR / Key Facts & FAQs ───────────────────────────────────────────── */}
+      <AprDisclosureCard spec={PRODUCT_APR_SPECS.business} productName="Business Loan" />
+      <FaqSection items={PRODUCT_FAQS.business} title="Business Loan FAQs" />
 
       {/* ── Document Checklist ───────────────────────────────────────────────── */}
       <DocChecklist type="business" />

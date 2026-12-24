@@ -1,5 +1,4 @@
-import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
-import { useEffect, useState } from "react";
+import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import AdminQuickCheck from "@/pages/AdminQuickCheck";
 import AdminDevelopment from "@/pages/AdminDevelopment";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -26,6 +25,15 @@ import HomeLoanPage from "@/pages/HomeLoanPage";
 import LAPPage from "@/pages/LAPPage";
 import BusinessLoanPage from "@/pages/BusinessLoanPage";
 import PersonalLoanPage from "@/pages/PersonalLoanPage";
+import LendingPartnersPage from "@/pages/LendingPartners";
+import GuidesPage from "@/pages/Guides";
+import {
+  AboutPage,
+  ContactPage,
+  GrievancePage,
+  PrivacyPolicyPage,
+  TermsPage,
+} from "@/pages/LegalPages";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,8 +43,9 @@ const queryClient = new QueryClient({
 
 function RequireUser({ children }: { children: React.ReactNode }) {
   const { user, isLoadingUser } = useAuth();
+  const [location] = useLocation();
   if (isLoadingUser) return null;
-  if (!user) return <Redirect to="/login" />;
+  if (!user) return <Redirect to={`/login?next=${encodeURIComponent(location)}`} />;
   return <>{children}</>;
 }
 
@@ -95,6 +104,15 @@ function Router() {
         <Route path="/lap" component={LAPPage} />
         <Route path="/business-loan" component={BusinessLoanPage} />
         <Route path="/personal-loan" component={PersonalLoanPage} />
+        <Route path="/lending-partners" component={LendingPartnersPage} />
+        <Route path="/guides" component={GuidesPage} />
+        <Route path="/guides/:slug" component={GuidesPage} />
+
+        <Route path="/privacy-policy" component={PrivacyPolicyPage} />
+        <Route path="/terms" component={TermsPage} />
+        <Route path="/grievance-redressal" component={GrievancePage} />
+        <Route path="/about" component={AboutPage} />
+        <Route path="/contact" component={ContactPage} />
 
         <Route component={NotFound} />
       </Switch>
@@ -103,16 +121,8 @@ function Router() {
 }
 
 function App() {
-  const [isPhone, setIsPhone] = useState(() => window.matchMedia("(max-width: 767px)").matches);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 767px)");
-    const update = () => setIsPhone(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
   return (
-    <ThemeProvider defaultTheme="light" forcedTheme={isPhone ? "dark" : undefined} attribute="class">
+    <ThemeProvider defaultTheme="system" attribute="class">
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <AuthProvider>

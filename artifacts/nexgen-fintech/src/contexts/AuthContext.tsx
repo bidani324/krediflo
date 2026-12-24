@@ -158,10 +158,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  /* Probe both sessions in parallel on first mount. */
+  /* Quiet single-call session hydration (returns HTTP 200, never 401 noise on public pages). */
   useEffect(() => {
-    void refreshUser();
-    void refreshAdmin();
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/session", { credentials: "include" });
+        if (res.ok && active) {
+          const data = await res.json();
+          setUser(data.user ?? null);
+          setAdmin(data.admin ?? null);
+        } else if (active) {
+          setUser(null);
+          setAdmin(null);
+        }
+      } catch {
+        if (active) {
+          setUser(null);
+          setAdmin(null);
+        }
+      } finally {
+        if (active) {
+          setIsLoadingUser(false);
+          setIsLoadingAdmin(false);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const queryClient = useQueryClient();

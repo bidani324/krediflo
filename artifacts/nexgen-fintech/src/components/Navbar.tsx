@@ -25,7 +25,6 @@ export function Navbar() {
   const { user, admin, logoutUser, logoutAdmin } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const isAdmin = location.startsWith("/admin");
   const close = () => setMobileOpen(false);
 
   return (
@@ -48,7 +47,7 @@ export function Navbar() {
               <path d="M10 16 Q16 21 23 24" stroke="url(#kf-nav)" strokeWidth="3" strokeLinecap="round" fill="none"/>
               <path d="M8 28 Q14 25.5 20 28 Q24 29.5 27 28" stroke="#00D2FF" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.7"/>
             </svg>
-            <span className="font-bold text-xl tracking-tight select-none">
+            <span className="font-bold text-xl tracking-tight select-none inline-flex">
               <span className="text-foreground">Kredi</span>
               <span className="bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">flo</span>
             </span>
@@ -77,22 +76,26 @@ export function Navbar() {
               </DropdownMenuContent>
             </DropdownMenu>
 
+            <Link href="/lending-partners" className={`text-sm font-medium transition-colors hover:text-primary ${location === "/lending-partners" ? "text-primary" : "text-muted-foreground"}`}>
+              Partners
+            </Link>
+            <Link href="/guides" className={`text-sm font-medium transition-colors hover:text-primary ${location.startsWith("/guides") ? "text-primary" : "text-muted-foreground"}`}>
+              Guides
+            </Link>
             <Link href="/apply" className={`text-sm font-medium transition-colors hover:text-primary ${location === "/apply" ? "text-primary" : "text-muted-foreground"}`}>
               Apply Now
             </Link>
             <Link href="/dashboard" className={`text-sm font-medium transition-colors hover:text-primary ${location.startsWith("/dashboard") ? "text-primary" : "text-muted-foreground"}`}>
               My Dashboard
             </Link>
-            {(admin || isAdmin) && (
+            {admin && (
               <>
                 <Link href="/admin" className={`text-sm font-medium transition-colors hover:text-primary ${location.startsWith("/admin") && !location.startsWith("/admin/development") ? "text-primary" : "text-muted-foreground"}`}>
                   Admin
                 </Link>
-                {admin && (
-                  <Link href="/admin/development" className={`text-sm font-medium transition-colors hover:text-primary ${location.startsWith("/admin/development") ? "text-primary" : "text-muted-foreground"}`}>
-                    Development
-                  </Link>
-                )}
+                <Link href="/admin/development" className={`text-sm font-medium transition-colors hover:text-primary ${location.startsWith("/admin/development") ? "text-primary" : "text-muted-foreground"}`}>
+                  Development
+                </Link>
               </>
             )}
           </nav>
@@ -144,7 +147,7 @@ export function Navbar() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem disabled className="text-xs text-muted-foreground">
-                  {user.mobile} · {user.pan}
+                  {user.mobile}{user.pan ? ` · ${user.pan}` : ""}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => navigate("/dashboard")}>
@@ -187,7 +190,7 @@ export function Navbar() {
             onClick={close}
             aria-hidden="true"
           />
-          <div className="md:hidden absolute left-0 right-0 top-full bg-background/98 backdrop-blur border-b border-border/40 shadow-xl z-40 max-h-[calc(100vh-4rem)] overflow-y-auto">
+          <div className="md:hidden absolute left-0 right-0 top-full bg-background border-b border-border/60 shadow-2xl z-40 max-h-[calc(100vh-4rem)] overflow-y-auto">
           <div className="container mx-auto px-4 pb-6 pt-3">
 
             {/* Products grid */}
@@ -216,6 +219,20 @@ export function Navbar() {
             {/* Primary nav links */}
             <div className="border-t border-border/40 pt-3 mb-4 space-y-1">
               <Link
+                href="/lending-partners"
+                onClick={close}
+                className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-accent min-h-[44px] ${location === "/lending-partners" ? "text-primary bg-accent" : "text-foreground"}`}
+              >
+                Lending Partners &amp; Rates
+              </Link>
+              <Link
+                href="/guides"
+                onClick={close}
+                className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-accent min-h-[44px] ${location.startsWith("/guides") ? "text-primary bg-accent" : "text-foreground"}`}
+              >
+                Guides &amp; FAQs
+              </Link>
+              <Link
                 href="/apply"
                 onClick={close}
                 className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-accent min-h-[44px] ${location === "/apply" ? "text-primary bg-accent" : "text-foreground"}`}
@@ -238,7 +255,7 @@ export function Navbar() {
                   My Detail Sheet
                 </Link>
               )}
-              {(admin || isAdmin) && (
+              {admin && (
                 <>
                   <Link
                     href="/admin"
@@ -247,15 +264,13 @@ export function Navbar() {
                   >
                     Admin Portal
                   </Link>
-                  {admin && (
-                    <Link
-                      href="/admin/development"
-                      onClick={close}
-                      className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-accent min-h-[44px] ${location.startsWith("/admin/development") ? "text-primary bg-accent" : "text-foreground"}`}
-                    >
-                      Development
-                    </Link>
-                  )}
+                  <Link
+                    href="/admin/development"
+                    onClick={close}
+                    className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-accent min-h-[44px] ${location.startsWith("/admin/development") ? "text-primary bg-accent" : "text-foreground"}`}
+                  >
+                    Development
+                  </Link>
                 </>
               )}
             </div>

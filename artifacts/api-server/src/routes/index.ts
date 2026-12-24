@@ -28,6 +28,7 @@ import adminQuickCheckRouter from "./admin-quick-check";
 import adminDevelopmentRouter from "./admin-development";
 import profileRouter         from "./profile";
 import uploadsRouter         from "./uploads";
+import publicRouter          from "./public";
 
 const router: IRouter = Router();
 
@@ -45,7 +46,7 @@ const limitPostsOnly =
     req.method === "POST" ? limiter(req, res, next) : next();
 
 router.use(healthRouter);
-// Auth: rate-limit only POST /login, /register, /logout — not GET /me.
+// Auth: rate-limit only POST /login, /register, /logout, /otp/* — not GET /me or /session.
 router.use("/auth",                 limitPostsOnly(authLimiter), authRouter);
 router.use("/admin/auth",           limitPostsOnly(authLimiter), adminAuthRouter);
 // Verification: rate-limit only POSTs that trigger paid third-party API calls.
@@ -56,6 +57,7 @@ router.use("/admin/development",    adminDevelopmentRouter);
 router.use("/admin/quick-check",    limitVerificationPosts, adminQuickCheckRouter);
 router.use("/surepass",             limitVerificationPosts, surepassRouter);
 router.use("/finpass",              limitVerificationPosts, finpassRouter);
+router.use(publicRouter);
 router.use(adminUsersRouter);
 router.use(profileRouter);
 router.use(uploadsRouter);

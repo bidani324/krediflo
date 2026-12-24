@@ -123,7 +123,7 @@ router.post("/admin/users", requireAdmin, async (req, res) => {
       });
 
     res.status(201).json({
-      user: { ...created, pan: `XXXXX${created.pan.slice(5)}` },
+      user: { ...created, pan: created.pan ? `XXXXX${created.pan.slice(5)}` : "" },
     });
   } catch (error) {
     if (isUniqueViolation(error)) {

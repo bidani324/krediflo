@@ -8,6 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiStatusBar, DocChecklist, EligibilityMeter, SyncProfileCTA } from "./products/ProductBlocks";
 import { useCalculateEmi } from "@workspace/api-client-react";
+import { SeoHead } from "@/components/SeoHead";
+import { AprDisclosureCard, FaqSection } from "@/components/FaqSection";
+import { PRODUCT_APR_SPECS, PRODUCT_FAQS } from "@/data/site-data";
 
 const SYNC_STEPS = [
   {
@@ -44,12 +47,21 @@ export default function PersonalLoanPage() {
 
   return (
     <div className="flex flex-col w-full pb-20">
+      <SeoHead
+        title="Personal Loan — Starting 10.50% p.a."
+        description="Digital personal loans with instant eligibility estimation (zero CIBIL impact), Account Aggregator verification, EMI calculator, and transparent APR disclosures."
+        path="/personal-loan"
+      />
 
       {/* ── Hero ─────────────────────────────────────────────────────────────── */}
       <section className="relative w-full bg-[#030d1a] py-24 lg:py-36 overflow-hidden">
         <div
-          className="absolute inset-0 bg-cover bg-center opacity-[0.07]"
-          style={{ backgroundImage: "url('https://images.unsplash.com/photo-1579621970563-ebec7560ff3e?q=80&w=2071&auto=format&fit=crop')" }}
+          className="absolute inset-0 opacity-40"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 20% 25%, rgba(0,210,255,0.20), transparent 40%), radial-gradient(circle at 80% 70%, rgba(56,189,248,0.16), transparent 45%), linear-gradient(rgba(148,163,184,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.06) 1px, transparent 1px)",
+            backgroundSize: "100% 100%, 100% 100%, 48px 48px, 48px 48px",
+          }}
         />
         <div className="absolute inset-0 bg-gradient-to-br from-cyan-900/25 via-transparent to-slate-900/60" />
         <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-[#030d1a] to-transparent" />
@@ -82,8 +94,8 @@ export default function PersonalLoanPage() {
               transition={{ delay: 0.12 }}
               className="text-lg text-slate-300 mb-8 max-w-2xl"
             >
-              API-driven eligibility in seconds. CIBIL score verified automatically. Account Aggregator
-              replaces bank statement uploads. No documents, no delays.
+              API-driven eligibility in seconds. CIBIL score verified with consent. Account Aggregator
+              replaces bank statement uploads. Minimal paperwork, faster decisions.
             </motion.p>
 
             <motion.div
@@ -97,11 +109,11 @@ export default function PersonalLoanPage() {
                   <Zap className="w-5 h-5" /> Sync &amp; Go — Apply Now
                 </Button>
               </Link>
-              <Link href="/login">
+              <a href="#eligibility-engine">
                 <Button size="lg" variant="outline" className="h-13 px-8 border-slate-600 text-slate-200 hover:bg-slate-800">
-                  Check Eligibility
+                  Check Eligibility ↓
                 </Button>
-              </Link>
+              </a>
             </motion.div>
 
             <motion.div
@@ -126,8 +138,8 @@ export default function PersonalLoanPage() {
         </div>
       </section>
 
-      {/* ── API Status ───────────────────────────────────────────────────────── */}
-      <ApiStatusBar />
+      {/* ── API Status (MCA omitted for individual personal loans) ────────────── */}
+      <ApiStatusBar showMca={false} />
 
       {/* ── Sync & Go 3-step flow ────────────────────────────────────────────── */}
       <section className="py-24 bg-[#040f1f]">
@@ -255,13 +267,17 @@ export default function PersonalLoanPage() {
       {/* ── Eligibility Meter ────────────────────────────────────────────────── */}
       <EligibilityMeter type="personal" />
 
+      {/* ── APR / Key Facts & FAQs ───────────────────────────────────────────── */}
+      <AprDisclosureCard spec={PRODUCT_APR_SPECS.personal} productName="Personal Loan" />
+      <FaqSection items={PRODUCT_FAQS.personal} title="Personal Loan FAQs" />
+
       {/* ── Document Checklist ───────────────────────────────────────────────── */}
       <DocChecklist type="personal" />
 
       {/* ── CTA ──────────────────────────────────────────────────────────────── */}
       <SyncProfileCTA
-        heading="From Application to Sanction in 60 Minutes."
-        sub="No branch visits, no PDF uploads. Just your PAN and one-tap AA consent."
+        heading="Pre-Eligibility in Minutes. Sanction in ~48 Hours."
+        sub="No branch visits, minimal paperwork. Start with a zero-impact estimate before consenting."
       />
     </div>
   );

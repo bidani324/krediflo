@@ -4,6 +4,9 @@ import { Landmark, ArrowRight, Building2, Home as HomeIcon, Store } from "lucide
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ApiStatusBar, DocChecklist, LTVEstimator, LBTCalculator, SyncProfileCTA } from "./products/ProductBlocks";
+import { SeoHead } from "@/components/SeoHead";
+import { AprDisclosureCard, FaqSection } from "@/components/FaqSection";
+import { PRODUCT_APR_SPECS, PRODUCT_FAQS } from "@/data/site-data";
 
 const PROPERTY_TYPES = [
   { icon: HomeIcon,   label: "Residential",         note: "Flat / Villa / Plot — up to 70% LTV",      color: "text-cyan-400",  bg: "bg-cyan-500/10 border-cyan-500/20" },
@@ -15,12 +18,21 @@ const PROPERTY_TYPES = [
 export default function LAPPage() {
   return (
     <div className="flex flex-col w-full pb-20">
+      <SeoHead
+        title="Loan Against Property (LAP) — Starting 9.00% p.a."
+        description="Estimate your residential or commercial property LTV up to 70%, compare indicative APR/fees across partner lenders, and check LAP balance transfer savings."
+        path="/lap"
+      />
 
       {/* ── Hero ─────────────────────────────────────────────────────────────── */}
       <section className="relative w-full bg-[#030d1a] py-24 lg:py-36 overflow-hidden">
         <div
-          className="absolute inset-0 bg-cover bg-center opacity-[0.07]"
-          style={{ backgroundImage: "url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=2070&auto=format&fit=crop')" }}
+          className="absolute inset-0 opacity-40"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 20% 25%, rgba(245,158,11,0.18), transparent 40%), radial-gradient(circle at 80% 70%, rgba(37,99,235,0.18), transparent 45%), linear-gradient(rgba(148,163,184,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.06) 1px, transparent 1px)",
+            backgroundSize: "100% 100%, 100% 100%, 48px 48px, 48px 48px",
+          }}
         />
         <div className="absolute inset-0 bg-gradient-to-br from-amber-900/20 via-transparent to-blue-900/20" />
         <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-[#030d1a] to-transparent" />
@@ -68,11 +80,11 @@ export default function LAPPage() {
                   Unlock My Property's Value <ArrowRight className="w-5 h-5" />
                 </Button>
               </Link>
-              <Link href="/apply">
+              <a href="#ltv-estimator">
                 <Button size="lg" variant="outline" className="h-13 px-8 border-slate-600 text-slate-200 hover:bg-slate-800">
                   LTV Estimator ↓
                 </Button>
-              </Link>
+              </a>
             </motion.div>
 
             <motion.div
@@ -137,6 +149,10 @@ export default function LAPPage() {
 
       {/* ── BT Calculator ────────────────────────────────────────────────────── */}
       <LBTCalculator defaultNewRate="9.0" anchor="balance-transfer" focusLabel="Rate Reduction Savings" />
+
+      {/* ── APR / Key Facts & FAQs ───────────────────────────────────────────── */}
+      <AprDisclosureCard spec={PRODUCT_APR_SPECS.lap} productName="LAP" />
+      <FaqSection items={PRODUCT_FAQS.lap} title="Loan Against Property FAQs" />
 
       {/* ── Document Checklist ───────────────────────────────────────────────── */}
       <DocChecklist type="lap" />

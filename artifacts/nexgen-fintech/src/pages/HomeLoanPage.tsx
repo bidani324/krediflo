@@ -4,6 +4,10 @@ import { Home as HomeIcon, ArrowRight, Percent, TrendingDown, ShieldCheck } from
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ApiStatusBar, DocChecklist, LBTCalculator, SyncProfileCTA } from "./products/ProductBlocks";
+import { SeoHead } from "@/components/SeoHead";
+import { AprDisclosureCard, FaqSection } from "@/components/FaqSection";
+import { SmartEmiCalculator } from "@/components/SmartCalculators";
+import { PRODUCT_APR_SPECS, PRODUCT_FAQS } from "@/data/site-data";
 
 const WHY = [
   {
@@ -32,12 +36,21 @@ const WHY = [
 export default function HomeLoanPage() {
   return (
     <div className="flex flex-col w-full pb-20">
+      <SeoHead
+        title="Home Loan — Starting 8.40% p.a."
+        description="Compare Indian Home Loan interest rates, calculate EMIs and Balance Transfer savings with editable fees, and check lender transparency disclosures."
+        path="/home-loan"
+      />
 
       {/* ── Hero ─────────────────────────────────────────────────────────────── */}
       <section className="relative w-full bg-[#030d1a] py-24 lg:py-36 overflow-hidden">
         <div
-          className="absolute inset-0 bg-cover bg-center opacity-[0.08]"
-          style={{ backgroundImage: "url('https://images.unsplash.com/photo-1560518883-ce09059eeffa?q=80&w=2073&auto=format&fit=crop')" }}
+          className="absolute inset-0 opacity-40"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 20% 25%, rgba(0,210,255,0.20), transparent 40%), radial-gradient(circle at 80% 70%, rgba(37,99,235,0.18), transparent 45%), linear-gradient(rgba(148,163,184,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.06) 1px, transparent 1px)",
+            backgroundSize: "100% 100%, 100% 100%, 48px 48px, 48px 48px",
+          }}
         />
         <div className="absolute inset-0 bg-gradient-to-br from-cyan-900/30 via-transparent to-slate-900/60" />
         <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-[#030d1a] to-transparent" />
@@ -151,6 +164,23 @@ export default function HomeLoanPage() {
           </div>
         </div>
       </section>
+
+      {/* ── Home Loan EMI Calculator ─────────────────────────────────────────── */}
+      <section className="py-16 bg-background">
+        <div className="container mx-auto px-4 max-w-2xl">
+          <SmartEmiCalculator
+            defaultPrincipal={5000000}
+            defaultRate={8.4}
+            defaultTenure={240}
+            title="Home Loan EMI Calculator"
+            description="Plan your monthly EMI, interest breakup, and download a CSV amortization schedule."
+          />
+        </div>
+      </section>
+
+      {/* ── APR / Key Facts & FAQs ───────────────────────────────────────────── */}
+      <AprDisclosureCard spec={PRODUCT_APR_SPECS.home} productName="Home Loan" />
+      <FaqSection items={PRODUCT_FAQS.home} title="Home Loan FAQs" />
 
       {/* ── Document Checklist ───────────────────────────────────────────────── */}
       <DocChecklist type="home" />

@@ -165,10 +165,12 @@ router.get("/profile/detail-sheet", requireUser, async (req, res) => {
       .select({ loanId: applicantsTable.loanId })
       .from(applicantsTable)
       .where(
-        or(
-          eq(applicantsTable.mobile, user.mobile),
-          eq(applicantsTable.pan, user.pan)
-        )
+        user.pan
+          ? or(
+              eq(applicantsTable.mobile, user.mobile),
+              eq(applicantsTable.pan, user.pan)
+            )
+          : eq(applicantsTable.mobile, user.mobile)
       )
       .orderBy(desc(applicantsTable.createdAt))
       .limit(1);
@@ -210,7 +212,7 @@ router.get("/profile/detail-sheet", requireUser, async (req, res) => {
     prefillData.individual = {
       name:           `${user.firstName} ${user.lastName}`.trim(),
       mobile:         user.mobile,
-      pan:            user.pan,
+      pan:            user.pan ?? "",
       currentAddress: user.address || "",
     };
   }
