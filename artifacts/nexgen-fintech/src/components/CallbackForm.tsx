@@ -1,14 +1,21 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import { toast } from "sonner";
 import { CheckCircle2, Loader2, PhoneCall } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { useToast } from "@/hooks/use-toast";
 
 export function CallbackForm({ source = "contact_page" }: { source?: string }) {
-  const { toast } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [form, setForm] = useState({
@@ -24,10 +31,8 @@ export function CallbackForm({ source = "contact_page" }: { source?: string }) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.consentAccepted) {
-      toast({
-        title: "Consent required",
+      toast.error("Consent required", {
         description: "Please accept the Privacy Policy checkbox so our advisor can contact you.",
-        variant: "destructive",
       });
       return;
     }
@@ -40,13 +45,17 @@ export function CallbackForm({ source = "contact_page" }: { source?: string }) {
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        toast({ title: "Could not submit", description: data.error || "Please check your details.", variant: "destructive" });
+        toast.error("Could not submit", {
+          description: data.error || "Please check your details.",
+        });
         return;
       }
       setDone(true);
-      toast({ title: "Callback requested", description: "Our loan advisor will reach out during working hours." });
+      toast.success("Callback requested", {
+        description: "Our loan advisor will reach out during working hours.",
+      });
     } catch {
-      toast({ title: "Network error", description: "Please try again shortly.", variant: "destructive" });
+      toast.error("Network error", { description: "Please try again shortly." });
     } finally {
       setSubmitting(false);
     }
@@ -71,10 +80,10 @@ export function CallbackForm({ source = "contact_page" }: { source?: string }) {
   }
 
   return (
-    <Card className="border-border/60 shadow-lg">
+    <Card className="border-border shadow-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg">
-          <PhoneCall className="w-5 h-5 text-cyan-500" /> Request a Free Advisor Callback
+          <PhoneCall className="w-5 h-5 text-primary" /> Request a Free Advisor Callback
         </CardTitle>
         <CardDescription>No CIBIL pull. Discuss rates, balance transfer savings, or documents first.</CardDescription>
       </CardHeader>
@@ -108,17 +117,20 @@ export function CallbackForm({ source = "contact_page" }: { source?: string }) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="cb-type">Loan Type</Label>
-              <select
-                id="cb-type"
+              <Select
                 value={form.loanType}
-                onChange={(e) => setForm((p) => ({ ...p, loanType: e.target.value }))}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onValueChange={(value) => setForm((p) => ({ ...p, loanType: value }))}
               >
-                <option value="home">Home Loan</option>
-                <option value="lap">Loan Against Property</option>
-                <option value="business">Business Loan</option>
-                <option value="personal">Personal Loan</option>
-              </select>
+                <SelectTrigger id="cb-type">
+                  <SelectValue placeholder="Select loan type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="home">Home Loan</SelectItem>
+                  <SelectItem value="lap">Loan Against Property</SelectItem>
+                  <SelectItem value="business">Business Loan</SelectItem>
+                  <SelectItem value="personal">Personal Loan</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="cb-city">City (optional)</Label>
@@ -151,22 +163,27 @@ export function CallbackForm({ source = "contact_page" }: { source?: string }) {
             />
           </div>
 
-          <label className="flex items-start gap-2.5 text-xs text-muted-foreground cursor-pointer">
-            <input
-              type="checkbox"
+          <div className="flex items-start gap-2.5">
+            <Checkbox
+              id="cb-consent"
               checked={form.consentAccepted}
-              onChange={(e) => setForm((p) => ({ ...p, consentAccepted: e.target.checked }))}
-              className="mt-0.5 h-4 w-4 rounded border-border accent-cyan-500"
+              onCheckedChange={(checked) =>
+                setForm((p) => ({ ...p, consentAccepted: checked === true }))
+              }
+              className="mt-0.5"
             />
-            <span>
+            <Label
+              htmlFor="cb-consent"
+              className="text-xs font-normal leading-relaxed text-muted-foreground cursor-pointer"
+            >
               I consent to Krediflo contacting me regarding my enquiry and agree to the{" "}
-              <Link href="/privacy-policy" className="text-cyan-500 hover:underline">Privacy Policy</Link> and{" "}
-              <Link href="/terms" className="text-cyan-500 hover:underline">Terms of Use</Link>.
-            </span>
-          </label>
+              <Link href="/privacy-policy" className="text-primary font-medium hover:underline">Privacy Policy</Link> and{" "}
+              <Link href="/terms" className="text-primary font-medium hover:underline">Terms of Use</Link>.
+            </Label>
+          </div>
 
-          <Button type="submit" disabled={submitting} className="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white border-0">
-            {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <PhoneCall className="w-4 h-4 mr-2" />}
+          <Button type="submit" disabled={submitting} className="w-full gap-2">
+            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <PhoneCall className="w-4 h-4" />}
             Request Callback
           </Button>
         </form>

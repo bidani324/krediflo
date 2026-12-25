@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { Link } from "wouter";
 import {
   ArrowRight, Zap, ShieldCheck, Building2, Database,
@@ -16,6 +15,7 @@ import {
   SmartBalanceTransferCalculator,
   SmartEmiCalculator,
 } from "@/components/SmartCalculators";
+import { Globe } from "@/components/ui/globe";
 import { LENDING_PARTNERS, PRODUCT_FAQS, GUIDES } from "@/data/site-data";
 
 const LOAN_PRODUCTS = [
@@ -103,65 +103,61 @@ export default function Home() {
 
       <MobileHome products={LOAN_PRODUCTS} steps={HOW_IT_WORKS} />
 
-      {/* ── Hero (Local CSS mesh — zero external image dependency) ─────────── */}
-      <section className="hidden md:block relative w-full bg-[#030d1a] py-24 lg:py-32 overflow-hidden">
+      {/* ── Hero ─────────────────────────────────────────────────────────── */}
+      <section className="hidden md:block relative w-full bg-slate-950 py-24 lg:py-32 overflow-hidden border-b border-slate-800">
         <div
-          className="absolute inset-0 opacity-40"
+          className="absolute inset-0"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 20% 25%, rgba(0,210,255,0.22), transparent 40%), radial-gradient(circle at 80% 70%, rgba(37,99,235,0.22), transparent 45%), linear-gradient(rgba(148,163,184,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.06) 1px, transparent 1px)",
-            backgroundSize: "100% 100%, 100% 100%, 48px 48px, 48px 48px",
+              "radial-gradient(ellipse 60% 50% at 15% 20%, rgba(14,165,233,0.16), transparent 60%), radial-gradient(ellipse 50% 45% at 85% 75%, rgba(30,64,175,0.18), transparent 60%)",
           }}
         />
-        <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-[#030d1a] to-transparent" />
 
         <div className="container mx-auto px-4 relative z-10">
-          <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-medium mb-6">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-              <Zap className="w-3 h-3" /> Official DSA Partner — 40+ Banks &amp; NBFCs
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 max-w-3xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cyan-300 mb-5 flex items-center gap-2">
+                <Zap className="w-3.5 h-3.5" /> Official DSA Partner · 40+ Banks &amp; NBFCs
+              </p>
+
+              <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-white leading-[1.06] tracking-[-0.03em] mb-6">
+                Seamless Data. <span className="text-cyan-400">Effortless Credit.</span>
+              </h1>
+
+              <p className="text-lg md:text-xl text-slate-300 mb-10 max-w-2xl leading-relaxed">
+                Compare Home, LAP, Business, and Personal loans from regulated lenders. Consent-based CIBIL,
+                Account Aggregator, and MCA verification — start with a zero-impact eligibility check.
+              </p>
+
+              <div className="flex flex-col sm:flex-row gap-3">
+                <a href="#eligibility">
+                  <Button size="lg" className="w-full sm:w-auto text-base h-12 px-7 bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-semibold border-0 shadow-sm">
+                    Check Eligibility (No Score Impact) <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </a>
+                <Link href="/dashboard">
+                  <Button size="lg" variant="outline" className="w-full sm:w-auto text-base h-12 px-7 border-slate-700 bg-slate-900/50 text-slate-100 hover:bg-slate-800 hover:text-white">
+                    Track My Application
+                  </Button>
+                </Link>
+              </div>
+
+              <div className="mt-12 flex flex-wrap gap-6">
+                {[
+                  { icon: ShieldCheck, label: "TLS Encrypted Data" },
+                  { icon: CheckCircle2, label: "DPDP Consent Ledger" },
+                  { icon: TrendingUp, label: "Live Loan Tracking" },
+                ].map(({ icon: Icon, label }) => (
+                  <div key={label} className="flex items-center gap-2 text-sm text-slate-300">
+                    <Icon className="w-4 h-4 text-cyan-400" />
+                    {label}
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <motion.h1
-              initial={{ opacity: 1, y: 0 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-4xl md:text-6xl lg:text-7xl font-bold text-white leading-[1.05] tracking-tight mb-6"
-            >
-              Seamless Data.{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400">
-                Effortless Credit.
-              </span>
-            </motion.h1>
-
-            <p className="text-lg md:text-xl text-slate-300 mb-10 max-w-2xl">
-              Compare Home, LAP, Business, and Personal loans from regulated lenders. Consent-based CIBIL,
-              Account Aggregator, and MCA verification — start with a zero-impact eligibility check.
-            </p>
-
-            <div className="flex flex-col sm:flex-row gap-4">
-              <a href="#eligibility">
-                <Button size="lg" className="w-full sm:w-auto text-base h-12 px-8 bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-semibold border-0 shadow-lg shadow-cyan-500/25">
-                  Check Eligibility (No Score Impact) <ArrowRight className="ml-2 h-5 w-5" />
-                </Button>
-              </a>
-              <Link href="/dashboard">
-                <Button size="lg" variant="outline" className="w-full sm:w-auto text-base h-12 px-8 border-slate-600 text-slate-200 hover:bg-slate-800 hover:text-white">
-                  Track My Application
-                </Button>
-              </Link>
-            </div>
-
-            <div className="mt-12 flex flex-wrap gap-6">
-              {[
-                { icon: ShieldCheck, label: "TLS Encrypted Data" },
-                { icon: CheckCircle2, label: "DPDP Consent Ledger" },
-                { icon: TrendingUp, label: "Live Loan Tracking" },
-              ].map(({ icon: Icon, label }) => (
-                <div key={label} className="flex items-center gap-2 text-sm text-slate-300">
-                  <Icon className="w-4 h-4 text-cyan-400" />
-                  {label}
-                </div>
-              ))}
+            <div className="hidden lg:flex lg:col-span-5 items-center justify-center">
+              <Globe className="max-w-[460px]" />
             </div>
           </div>
         </div>

@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardFooter } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { LoanStatus } from "@workspace/api-client-react";
 
@@ -68,7 +68,6 @@ function ApplicantDocCard({ applicant, onRefresh }: {
   applicant: Applicant;
   onRefresh: () => void;
 }) {
-  const { toast } = useToast();
   const [fetching, setFetching] = useState<Record<string, boolean>>({});
   const [cin, setCin] = useState("");
   const [showCin, setShowCin] = useState(false);
@@ -88,13 +87,13 @@ function ApplicantDocCard({ applicant, onRefresh }: {
     try {
       const result = await callApi("/api/surepass/cibil", { applicantId: applicant.id });
       if (result?.ok || !result?.error) {
-        toast({ title: "CIBIL Fetch Initiated", description: "Report will appear in a few seconds." });
+        toast.success("CIBIL Fetch Initiated", { description: "Report will appear in a few seconds." });
       } else {
-        toast({ title: "CIBIL", description: result?.error ?? "Fetch initiated.", variant: "destructive" });
+        toast.error("CIBIL", { description: result?.error ?? "Could not fetch CIBIL report." });
       }
       setTimeout(onRefresh, 5000);
     } catch {
-      toast({ title: "Error", description: "Network error. Please try again.", variant: "destructive" });
+      toast.error("Network error", { description: "Please try again." });
     } finally {
       setFetching((p) => ({ ...p, cibil: false }));
     }
@@ -105,13 +104,13 @@ function ApplicantDocCard({ applicant, onRefresh }: {
     try {
       const result = await callApi("/api/surepass/pan", { applicantId: applicant.id });
       if (result?.ok || !result?.error) {
-        toast({ title: "PAN Verified", description: "PAN comprehensive check complete." });
+        toast.success("PAN Verified", { description: "PAN comprehensive check complete." });
       } else {
-        toast({ title: "PAN", description: result?.error ?? "Verification initiated.", variant: "destructive" });
+        toast.error("PAN", { description: result?.error ?? "Could not verify PAN." });
       }
       setTimeout(onRefresh, 2000);
     } catch {
-      toast({ title: "Error", description: "Network error. Please try again.", variant: "destructive" });
+      toast.error("Network error", { description: "Please try again." });
     } finally {
       setFetching((p) => ({ ...p, pan: false }));
     }
@@ -119,21 +118,21 @@ function ApplicantDocCard({ applicant, onRefresh }: {
 
   async function fetchMca() {
     if (!cin.trim()) {
-      toast({ title: "CIN Required", description: "Enter the Company Identification Number first.", variant: "destructive" });
+      toast.error("CIN Required", { description: "Enter the Company Identification Number first." });
       return;
     }
     setFetching((p) => ({ ...p, mca: true }));
     try {
       const result = await callApi("/api/surepass/mca/create-order", { applicantId: applicant.id, cinNumber: cin.trim() });
       if (result?.ok || !result?.error) {
-        toast({ title: "MCA Order Created", description: "Documents will be fetched shortly." });
+        toast.success("MCA Order Created", { description: "Documents will be fetched shortly." });
         setShowCin(false);
         setTimeout(onRefresh, 4000);
       } else {
-        toast({ title: "MCA", description: result?.error ?? "Order placed.", variant: "destructive" });
+        toast.error("MCA", { description: result?.error ?? "Could not place MCA order." });
       }
     } catch {
-      toast({ title: "Error", description: "Network error. Please try again.", variant: "destructive" });
+      toast.error("Network error", { description: "Please try again." });
     } finally {
       setFetching((p) => ({ ...p, mca: false }));
     }

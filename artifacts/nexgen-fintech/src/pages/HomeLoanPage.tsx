@@ -45,11 +45,10 @@ export default function HomeLoanPage() {
       {/* ── Hero ─────────────────────────────────────────────────────────────── */}
       <section className="relative w-full bg-[#030d1a] py-24 lg:py-36 overflow-hidden">
         <div
-          className="absolute inset-0 opacity-40"
+          className="absolute inset-0"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 20% 25%, rgba(0,210,255,0.20), transparent 40%), radial-gradient(circle at 80% 70%, rgba(37,99,235,0.18), transparent 45%), linear-gradient(rgba(148,163,184,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.06) 1px, transparent 1px)",
-            backgroundSize: "100% 100%, 100% 100%, 48px 48px, 48px 48px",
+              "radial-gradient(ellipse 60% 50% at 20% 25%, rgba(14,165,233,0.16), transparent 60%), radial-gradient(ellipse 50% 45% at 80% 70%, rgba(30,64,175,0.16), transparent 60%)",
           }}
         />
         <div className="absolute inset-0 bg-gradient-to-br from-cyan-900/30 via-transparent to-slate-900/60" />

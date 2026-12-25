@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 
@@ -30,7 +30,6 @@ type FormData = z.infer<typeof formSchema>;
 
 export default function AdminCreateApplication() {
   const [, setLocation] = useLocation();
-  const { toast } = useToast();
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -50,17 +49,14 @@ export default function AdminCreateApplication() {
   const createMutation = useAdminCreateApplication({
     mutation: {
       onSuccess: (loan) => {
-        toast({
-          title: "Application created",
+        toast.success("Application created", {
           description: `Case #${loan.id} has been created successfully.`,
         });
         setLocation(`/admin/loans/${loan.id}`);
       },
       onError: () => {
-        toast({
-          title: "Error",
-          description: "Failed to create application. Please check the details.",
-          variant: "destructive",
+        toast.error("Failed to create application", {
+          description: "Please check the details and try again.",
         });
       },
     },

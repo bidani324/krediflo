@@ -16,6 +16,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription
 } from "@/components/ui/dialog";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -157,16 +160,19 @@ function CreateAccountDialog({
         >
           <div className="grid gap-1.5">
             <Label htmlFor="account-type">Account Type</Label>
-            <select
-              id="account-type"
-              className="h-11 px-3 rounded-md border border-input bg-background text-sm"
+            <Select
               value={accountType}
-              onChange={(event) => setAccountType(event.target.value as AccountType)}
+              onValueChange={(value) => setAccountType(value as AccountType)}
               disabled={mutation.isPending}
             >
-              <option value="customer">Customer</option>
-              <option value="admin">Administrator</option>
-            </select>
+              <SelectTrigger id="account-type" className="h-11">
+                <SelectValue placeholder="Select account type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="customer">Customer</SelectItem>
+                <SelectItem value="admin">Administrator</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {isAdmin ? (
@@ -404,14 +410,18 @@ function EditUserDialog({ user, open, onClose }: { user: User | null; open: bool
           ))}
           <div className="grid gap-1.5">
             <Label className="text-xs">Status</Label>
-            <select
-              className="h-9 px-3 rounded-md border border-input bg-background text-sm"
+            <Select
               value={form.isActive !== undefined ? String(form.isActive) : String(user.isActive)}
-              onChange={(e) => setForm((p) => ({ ...p, isActive: e.target.value === "true" }))}
+              onValueChange={(value) => setForm((p) => ({ ...p, isActive: value === "true" }))}
             >
-              <option value="true">Active</option>
-              <option value="false">Inactive</option>
-            </select>
+              <SelectTrigger className="h-9">
+                <SelectValue placeholder="Select status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="true">Active</SelectItem>
+                <SelectItem value="false">Inactive</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <DialogFooter>

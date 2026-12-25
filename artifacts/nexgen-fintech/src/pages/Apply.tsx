@@ -14,7 +14,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useCreateLoan, CreateLoanBodyLoanType, CreateApplicantBodyApplicantType } from "@workspace/api-client-react";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 const loanTypeEnum = z.enum(["lap", "home", "personal", "business"]);
 
@@ -48,7 +48,6 @@ const steps = [
 
 export default function Apply() {
   const [, setLocation] = useLocation();
-  const { toast } = useToast();
   const createLoan = useCreateLoan();
   const [currentStep, setCurrentStep] = useState(0);
 
@@ -104,17 +103,14 @@ export default function Apply() {
       }
     }, {
       onSuccess: (res) => {
-        toast({
-          title: "Application Submitted",
+        toast.success("Application Submitted", {
           description: "Your loan application has been created successfully.",
         });
         setLocation(`/dashboard/${res.id}`);
       },
       onError: () => {
-        toast({
-          title: "Submission Failed",
+        toast.error("Submission Failed", {
           description: "There was an error submitting your application. Please try again.",
-          variant: "destructive",
         });
       }
     });

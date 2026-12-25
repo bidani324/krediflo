@@ -1445,15 +1445,16 @@ export default function AdminLoanDetail() {
                   </p>
                   <div className="flex flex-col sm:flex-row gap-3">
                     <div className="flex-1">
-                      <select
-                        value={uploadLabel}
-                        onChange={(e) => setUploadLabel(e.target.value)}
-                        className="h-9 w-full px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                      >
-                        {UPLOAD_LABELS.map((l) => (
-                          <option key={l} value={l}>{l}</option>
-                        ))}
-                      </select>
+                      <Select value={uploadLabel} onValueChange={setUploadLabel}>
+                        <SelectTrigger className="h-9 w-full">
+                          <SelectValue placeholder="Select category" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {UPLOAD_LABELS.map((l) => (
+                            <SelectItem key={l} value={l}>{l}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div className="flex items-center gap-2">
                       <input

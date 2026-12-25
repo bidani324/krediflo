@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +15,6 @@ export default function AdminLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const { loginAdmin } = useAuth();
-  const { toast } = useToast();
   const [, navigate] = useLocation();
 
   async function handleSubmit(e: React.FormEvent) {
@@ -30,14 +29,14 @@ export default function AdminLogin() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: "Login failed", description: data.error, variant: "destructive" });
+        toast.error("Login failed", { description: data.error });
         return;
       }
       loginAdmin(data.admin);
-      toast({ title: "Admin access granted", description: `Welcome, ${data.admin.name}` });
+      toast.success("Admin access granted", { description: `Welcome, ${data.admin.name}` });
       navigate("/admin");
     } catch {
-      toast({ title: "Error", description: "Something went wrong", variant: "destructive" });
+      toast.error("Something went wrong");
     } finally {
       setLoading(false);
     }

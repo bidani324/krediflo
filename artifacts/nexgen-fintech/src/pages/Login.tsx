@@ -1,29 +1,35 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-import { useToast } from "@/hooks/use-toast";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import {
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSlot,
+} from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SeoHead } from "@/components/SeoHead";
 import { SITE_INFO } from "@/data/site-data";
 import {
   Loader2, ArrowRight, UserPlus, LogIn, Eye, EyeOff,
-  Info, KeyRound, Smartphone, ShieldCheck,
+  Info, KeyRound, Smartphone, ShieldCheck, AlertTriangle,
 } from "lucide-react";
 
-type Tab = "login" | "register" | "otp" | "forgot";
+type Mode = "login" | "register" | "otp" | "forgot";
 
 export default function Login() {
-  const [tab, setTab] = useState<Tab>("login");
+  const [mode, setMode] = useState<Mode>("login");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
   const [otpStatus, setOtpStatus] = useState<{ smsConfigured: boolean; emailConfigured: boolean } | null>(null);
   const { loginUser } = useAuth();
-  const { toast } = useToast();
   const [, navigate] = useLocation();
 
   const searchParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
@@ -64,14 +70,14 @@ export default function Login() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: "Login failed", description: data.error, variant: "destructive" });
+        toast.error("Login failed", { description: data.error });
         return;
       }
       loginUser(data.user);
-      toast({ title: "Welcome back!", description: `Hello, ${data.user.firstName}` });
+      toast.success("Welcome back!", { description: `Hello, ${data.user.firstName}` });
       navigate(safeNext);
     } catch {
-      toast({ title: "Error", description: "Something went wrong", variant: "destructive" });
+      toast.error("Something went wrong");
     } finally {
       setLoading(false);
     }
@@ -80,19 +86,17 @@ export default function Login() {
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
     if (!regForm.termsAccepted) {
-      toast({
-        title: "Consent required",
+      toast.error("Consent required", {
         description: "Please agree to the Terms of Use and Privacy Policy to continue.",
-        variant: "destructive",
       });
       return;
     }
     if (regForm.password !== regForm.confirmPassword) {
-      toast({ title: "Passwords don't match", variant: "destructive" });
+      toast.error("Passwords don't match");
       return;
     }
     if (regForm.password.length < 8) {
-      toast({ title: "Password must be at least 8 characters", variant: "destructive" });
+      toast.error("Password must be at least 8 characters");
       return;
     }
     setLoading(true);
@@ -110,14 +114,14 @@ export default function Login() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: "Registration failed", description: data.error, variant: "destructive" });
+        toast.error("Registration failed", { description: data.error });
         return;
       }
       loginUser(data.user);
-      toast({ title: "Account created!", description: `Welcome, ${data.user.firstName}!` });
+      toast.success("Account created!", { description: `Welcome, ${data.user.firstName}!` });
       navigate(safeNext);
     } catch {
-      toast({ title: "Error", description: "Something went wrong", variant: "destructive" });
+      toast.error("Something went wrong");
     } finally {
       setLoading(false);
     }
@@ -125,7 +129,7 @@ export default function Login() {
 
   async function handleRequestOtp() {
     if (!/^[6-9]\d{9}$/.test(otpForm.mobile)) {
-      toast({ title: "Enter a valid 10-digit mobile number", variant: "destructive" });
+      toast.error("Enter a valid 10-digit mobile number");
       return;
     }
     setLoading(true);
@@ -137,13 +141,13 @@ export default function Login() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: "OTP unavailable", description: data.error, variant: "destructive" });
+        toast.error("OTP unavailable", { description: data.error });
         return;
       }
       setOtpSent(true);
-      toast({ title: "OTP sent", description: data.message });
+      toast.success("OTP sent", { description: data.message });
     } catch {
-      toast({ title: "Network error", variant: "destructive" });
+      toast.error("Network error");
     } finally {
       setLoading(false);
     }
@@ -161,14 +165,14 @@ export default function Login() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: "Verification failed", description: data.error, variant: "destructive" });
+        toast.error("Verification failed", { description: data.error });
         return;
       }
       loginUser(data.user);
-      toast({ title: "Signed in!", description: `Hello, ${data.user.firstName}` });
+      toast.success("Signed in!", { description: `Hello, ${data.user.firstName}` });
       navigate(safeNext);
     } catch {
-      toast({ title: "Error", description: "Something went wrong", variant: "destructive" });
+      toast.error("Something went wrong");
     } finally {
       setLoading(false);
     }
@@ -176,7 +180,7 @@ export default function Login() {
 
   async function handleForgotSend() {
     if (!/^[6-9]\d{9}$/.test(forgotForm.mobile)) {
-      toast({ title: "Enter a valid 10-digit mobile number", variant: "destructive" });
+      toast.error("Enter a valid 10-digit mobile number");
       return;
     }
     setLoading(true);
@@ -188,13 +192,13 @@ export default function Login() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: "Reset unavailable", description: data.error, variant: "destructive" });
+        toast.error("Reset unavailable", { description: data.error });
         return;
       }
       setForgotForm((p) => ({ ...p, sent: true }));
-      toast({ title: "Code requested", description: data.message });
+      toast.success("Code requested", { description: data.message });
     } catch {
-      toast({ title: "Network error", variant: "destructive" });
+      toast.error("Network error");
     } finally {
       setLoading(false);
     }
@@ -215,18 +219,20 @@ export default function Login() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: "Reset failed", description: data.error, variant: "destructive" });
+        toast.error("Reset failed", { description: data.error });
         return;
       }
-      toast({ title: "Password updated", description: "Please sign in with your new password." });
-      setTab("login");
+      toast.success("Password updated", { description: "Please sign in with your new password." });
+      setMode("login");
       setForgotForm({ mobile: "", code: "", newPassword: "", sent: false });
     } catch {
-      toast({ title: "Error", description: "Something went wrong", variant: "destructive" });
+      toast.error("Something went wrong");
     } finally {
       setLoading(false);
     }
   }
+
+  const activeTab = mode === "register" ? "register" : "login";
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center bg-background px-4 py-14">
@@ -235,12 +241,8 @@ export default function Login() {
         description="Sign in to Krediflo to apply for loans, manage DPDP consents, and track lender approval status live."
         path="/login"
       />
-      <motion.div
-        initial={{ opacity: 0, y: 18 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md"
-      >
-        <div className="text-center mb-6">
+      <div className="w-full max-w-md space-y-5">
+        <div className="text-center">
           <h1 className="text-3xl font-bold tracking-tight inline-flex items-center justify-center gap-2.5">
             <svg width="32" height="32" viewBox="0 0 32 32" fill="none" className="shrink-0" aria-hidden="true">
               <rect width="32" height="32" rx="7" fill="#0F172A" />
@@ -257,268 +259,233 @@ export default function Login() {
             </svg>
             <span className="inline-flex">
               <span>Kredi</span>
-              <span className="bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">flo</span>
+              <span className="text-primary">flo</span>
             </span>
           </h1>
-          <p className="text-muted-foreground mt-2 text-sm">Seamless Data. Effortless Credit.</p>
+          <p className="text-muted-foreground mt-1.5 text-sm">Seamless Data. Effortless Credit.</p>
         </div>
 
         {nextPath && (
-          <div className="mb-4 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs text-foreground flex items-start gap-2">
-            <Info className="w-4 h-4 text-cyan-500 shrink-0 mt-0.5" />
-            <span>
+          <Alert className="border-primary/25 bg-primary/5">
+            <Info className="h-4 w-4 text-primary" />
+            <AlertDescription className="text-xs leading-relaxed">
               {nextPath.startsWith("/apply")
                 ? "Sign in or create a quick account (no PAN needed yet) to start your loan application."
                 : "Sign in to view your dashboard and track your loan applications."}
-            </span>
-          </div>
+            </AlertDescription>
+          </Alert>
         )}
 
-        <Card className="border-border/60 shadow-xl">
-          <CardHeader className="pb-4">
-            <div className="flex rounded-xl bg-muted p-1 gap-1">
-              {(["login", "register"] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTab(t)}
-                  className={`flex-1 flex items-center justify-center gap-2 py-2 min-h-[42px] rounded-lg text-sm font-medium transition-all duration-200 ${
-                    tab === t || (t === "login" && (tab === "otp" || tab === "forgot"))
-                      ? "bg-background shadow text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {t === "login" ? <LogIn className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
-                  {t === "login" ? "Sign In" : "Create Account"}
-                </button>
-              ))}
-            </div>
-          </CardHeader>
+        <Card className="border-border shadow-md">
+          <Tabs value={activeTab} onValueChange={(v) => setMode(v as Mode)}>
+            <CardHeader className="pb-4">
+              <TabsList className="grid grid-cols-2 w-full">
+                <TabsTrigger value="login" className="gap-1.5">
+                  <LogIn className="w-3.5 h-3.5" /> Sign In
+                </TabsTrigger>
+                <TabsTrigger value="register" className="gap-1.5">
+                  <UserPlus className="w-3.5 h-3.5" /> Create Account
+                </TabsTrigger>
+              </TabsList>
+            </CardHeader>
 
-          <CardContent>
-            <AnimatePresence mode="wait">
-              {tab === "login" && (
-                <motion.form
-                  key="login"
-                  initial={{ opacity: 0, x: -12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 12 }}
-                  transition={{ duration: 0.18 }}
-                  onSubmit={handleLogin}
-                  className="space-y-4"
-                >
-                  <div className="space-y-1.5">
-                    <Label htmlFor="mobile">Mobile Number</Label>
-                    <Input
-                      id="mobile"
-                      type="tel"
-                      placeholder="9876543210"
-                      value={loginForm.mobile}
-                      onChange={(e) => setLoginForm((p) => ({ ...p, mobile: e.target.value.replace(/\D/g, "") }))}
-                      required
-                      maxLength={10}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <Label htmlFor="password">Password</Label>
-                      <button
-                        type="button"
-                        onClick={() => setTab("forgot")}
-                        className="text-xs text-cyan-500 hover:underline"
-                      >
-                        Forgot Password?
-                      </button>
-                    </div>
-                    <div className="relative">
-                      <Input
-                        id="password"
-                        type={showPassword ? "text" : "password"}
-                        placeholder="••••••••"
-                        value={loginForm.password}
-                        onChange={(e) => setLoginForm((p) => ({ ...p, password: e.target.value }))}
-                        required
-                        className="h-11 pr-11"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-0 top-0 bottom-0 w-11 flex items-center justify-center text-muted-foreground hover:text-foreground"
-                        aria-label="Toggle password visibility"
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-                  <Button type="submit" className="w-full h-11" disabled={loading}>
-                    {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <LogIn className="w-4 h-4 mr-2" />}
-                    Sign In
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full h-10 text-xs gap-2"
-                    onClick={() => setTab("otp")}
-                  >
-                    <Smartphone className="w-3.5 h-3.5" />
-                    Sign in with OTP {otpStatus && !otpStatus.smsConfigured ? "(Gateway setup required)" : ""}
-                  </Button>
-                  <p className="text-center text-[11px] text-muted-foreground">
-                    By signing in, you agree to our{" "}
-                    <Link href="/terms" className="text-cyan-500 hover:underline">Terms</Link> &amp;{" "}
-                    <Link href="/privacy-policy" className="text-cyan-500 hover:underline">Privacy Policy</Link>.
-                  </p>
-                </motion.form>
-              )}
-
-              {tab === "otp" && (
-                <motion.form
-                  key="otp"
-                  initial={{ opacity: 0, x: 12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -12 }}
-                  transition={{ duration: 0.18 }}
-                  onSubmit={handleVerifyOtp}
-                  className="space-y-4"
-                >
-                  {otpStatus && !otpStatus.smsConfigured && (
-                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
-                      SMS OTP gateway is not configured yet. Admins can connect any SMS/WhatsApp/Email OTP relay in{" "}
-                      <strong>Admin → Development</strong>. Please use password sign-in for now.
-                    </div>
-                  )}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="otp-mobile">Registered Mobile Number</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        id="otp-mobile"
-                        type="tel"
-                        maxLength={10}
-                        placeholder="9876543210"
-                        value={otpForm.mobile}
-                        onChange={(e) => setOtpForm((p) => ({ ...p, mobile: e.target.value.replace(/\D/g, "") }))}
-                        required
-                      />
-                      <Button type="button" variant="outline" onClick={handleRequestOtp} disabled={loading}>
-                        {otpSent ? "Resend" : "Send OTP"}
-                      </Button>
-                    </div>
-                  </div>
-                  {otpSent && (
+            <CardContent>
+              <TabsContent value="login" className="mt-0 space-y-4">
+                {mode === "login" && (
+                  <form onSubmit={handleLogin} className="space-y-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="otp-code">6-Digit OTP</Label>
+                      <Label htmlFor="mobile">Mobile Number</Label>
                       <Input
-                        id="otp-code"
-                        maxLength={6}
-                        placeholder="123456"
-                        className="font-mono tracking-widest"
-                        value={otpForm.code}
-                        onChange={(e) => setOtpForm((p) => ({ ...p, code: e.target.value.replace(/\D/g, "") }))}
-                        required
-                      />
-                    </div>
-                  )}
-                  <Button type="submit" className="w-full h-11" disabled={loading || !otpSent}>
-                    Verify &amp; Sign In
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => setTab("login")}
-                    className="w-full text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    ← Back to Password Sign In
-                  </button>
-                </motion.form>
-              )}
-
-              {tab === "forgot" && (
-                <motion.form
-                  key="forgot"
-                  initial={{ opacity: 0, x: 12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -12 }}
-                  transition={{ duration: 0.18 }}
-                  onSubmit={handleResetPassword}
-                  className="space-y-4"
-                >
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <KeyRound className="w-4 h-4 text-cyan-500" /> Reset Password
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="fg-mobile">Registered Mobile Number</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        id="fg-mobile"
+                        id="mobile"
                         type="tel"
-                        maxLength={10}
                         placeholder="9876543210"
-                        value={forgotForm.mobile}
-                        onChange={(e) => setForgotForm((p) => ({ ...p, mobile: e.target.value.replace(/\D/g, "") }))}
+                        value={loginForm.mobile}
+                        onChange={(e) => setLoginForm((p) => ({ ...p, mobile: e.target.value.replace(/\D/g, "") }))}
                         required
+                        maxLength={10}
                       />
-                      <Button type="button" variant="outline" onClick={handleForgotSend} disabled={loading}>
-                        Send Code
-                      </Button>
                     </div>
-                  </div>
-                  {forgotForm.sent && (
-                    <>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="fg-code">6-Digit Verification Code</Label>
-                        <Input
-                          id="fg-code"
-                          maxLength={6}
-                          className="font-mono tracking-widest"
-                          value={forgotForm.code}
-                          onChange={(e) => setForgotForm((p) => ({ ...p, code: e.target.value.replace(/\D/g, "") }))}
-                          required
-                        />
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="password">Password</Label>
+                        <button
+                          type="button"
+                          onClick={() => setMode("forgot")}
+                          className="text-xs text-primary font-medium hover:underline"
+                        >
+                          Forgot Password?
+                        </button>
                       </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="fg-pass">New Password (min 8 chars)</Label>
+                      <div className="relative">
                         <Input
-                          id="fg-pass"
-                          type="password"
-                          value={forgotForm.newPassword}
-                          onChange={(e) => setForgotForm((p) => ({ ...p, newPassword: e.target.value }))}
+                          id="password"
+                          type={showPassword ? "text" : "password"}
+                          placeholder="••••••••"
+                          value={loginForm.password}
+                          onChange={(e) => setLoginForm((p) => ({ ...p, password: e.target.value }))}
                           required
+                          className="pr-10"
                         />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="absolute right-0 top-0 bottom-0 w-10 flex items-center justify-center text-muted-foreground hover:text-foreground"
+                          aria-label="Toggle password visibility"
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
                       </div>
-                      <Button type="submit" className="w-full h-11" disabled={loading}>
-                        Update Password
-                      </Button>
-                    </>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    Need help resetting? Email{" "}
-                    <a href={`mailto:${SITE_INFO.supportEmail}`} className="text-cyan-500 hover:underline">
-                      {SITE_INFO.supportEmail}
-                    </a>.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setTab("login")}
-                    className="w-full text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    ← Back to Sign In
-                  </button>
-                </motion.form>
-              )}
+                    </div>
+                    <Button type="submit" className="w-full gap-2" disabled={loading}>
+                      {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
+                      Sign In
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full text-xs gap-2"
+                      onClick={() => setMode("otp")}
+                    >
+                      <Smartphone className="w-3.5 h-3.5" />
+                      Sign in with OTP
+                      {otpStatus && !otpStatus.smsConfigured ? " (Gateway setup required)" : ""}
+                    </Button>
+                    <p className="text-center text-xs text-muted-foreground">
+                      By signing in, you agree to our{" "}
+                      <Link href="/terms" className="text-primary hover:underline">Terms</Link> &amp;{" "}
+                      <Link href="/privacy-policy" className="text-primary hover:underline">Privacy Policy</Link>.
+                    </p>
+                  </form>
+                )}
 
-              {tab === "register" && (
-                <motion.form
-                  key="register"
-                  initial={{ opacity: 0, x: 12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -12 }}
-                  transition={{ duration: 0.18 }}
-                  onSubmit={handleRegister}
-                  className="space-y-3.5"
-                >
+                {mode === "otp" && (
+                  <form onSubmit={handleVerifyOtp} className="space-y-4">
+                    {otpStatus && !otpStatus.smsConfigured && (
+                      <Alert className="border-amber-500/30 bg-amber-500/10">
+                        <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                        <AlertDescription className="text-xs text-amber-800 dark:text-amber-300">
+                          SMS OTP gateway is not configured yet. Admins can connect any SMS/WhatsApp/Email OTP relay in{" "}
+                          <strong>Admin → Development</strong>. Please use password sign-in for now.
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="otp-mobile">Registered Mobile Number</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="otp-mobile"
+                          type="tel"
+                          maxLength={10}
+                          placeholder="9876543210"
+                          value={otpForm.mobile}
+                          onChange={(e) => setOtpForm((p) => ({ ...p, mobile: e.target.value.replace(/\D/g, "") }))}
+                          required
+                        />
+                        <Button type="button" variant="outline" onClick={handleRequestOtp} disabled={loading}>
+                          {otpSent ? "Resend" : "Send OTP"}
+                        </Button>
+                      </div>
+                    </div>
+                    {otpSent && (
+                      <div className="space-y-2 flex flex-col items-center">
+                        <Label htmlFor="otp-code" className="self-start">6-Digit OTP</Label>
+                        <InputOTP
+                          id="otp-code"
+                          maxLength={6}
+                          value={otpForm.code}
+                          onChange={(code) => setOtpForm((p) => ({ ...p, code }))}
+                        >
+                          <InputOTPGroup>
+                            {[0, 1, 2, 3, 4, 5].map((index) => (
+                              <InputOTPSlot key={index} index={index} />
+                            ))}
+                          </InputOTPGroup>
+                        </InputOTP>
+                      </div>
+                    )}
+                    <Button type="submit" className="w-full" disabled={loading || !otpSent || otpForm.code.length < 6}>
+                      Verify &amp; Sign In
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" className="w-full text-xs" onClick={() => setMode("login")}>
+                      ← Back to Password Sign In
+                    </Button>
+                  </form>
+                )}
+
+                {mode === "forgot" && (
+                  <form onSubmit={handleResetPassword} className="space-y-4">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                      <KeyRound className="w-4 h-4 text-primary" /> Reset Password
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="fg-mobile">Registered Mobile Number</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="fg-mobile"
+                          type="tel"
+                          maxLength={10}
+                          placeholder="9876543210"
+                          value={forgotForm.mobile}
+                          onChange={(e) => setForgotForm((p) => ({ ...p, mobile: e.target.value.replace(/\D/g, "") }))}
+                          required
+                        />
+                        <Button type="button" variant="outline" onClick={handleForgotSend} disabled={loading}>
+                          Send Code
+                        </Button>
+                      </div>
+                    </div>
+                    {forgotForm.sent && (
+                      <>
+                        <div className="space-y-2 flex flex-col items-center">
+                          <Label htmlFor="fg-code" className="self-start">6-Digit Verification Code</Label>
+                          <InputOTP
+                            id="fg-code"
+                            maxLength={6}
+                            value={forgotForm.code}
+                            onChange={(code) => setForgotForm((p) => ({ ...p, code }))}
+                          >
+                            <InputOTPGroup>
+                              {[0, 1, 2, 3, 4, 5].map((index) => (
+                                <InputOTPSlot key={index} index={index} />
+                              ))}
+                            </InputOTPGroup>
+                          </InputOTP>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="fg-pass">New Password (min 8 chars)</Label>
+                          <Input
+                            id="fg-pass"
+                            type="password"
+                            value={forgotForm.newPassword}
+                            onChange={(e) => setForgotForm((p) => ({ ...p, newPassword: e.target.value }))}
+                            required
+                          />
+                        </div>
+                        <Button type="submit" className="w-full" disabled={loading || forgotForm.code.length < 6}>
+                          Update Password
+                        </Button>
+                      </>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Need help resetting? Email{" "}
+                      <a href={`mailto:${SITE_INFO.supportEmail}`} className="text-primary hover:underline">
+                        {SITE_INFO.supportEmail}
+                      </a>.
+                    </p>
+                    <Button type="button" variant="ghost" size="sm" className="w-full text-xs" onClick={() => setMode("login")}>
+                      ← Back to Sign In
+                    </Button>
+                  </form>
+                )}
+              </TabsContent>
+
+              <TabsContent value="register" className="mt-0">
+                <form onSubmit={handleRegister} className="space-y-3.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <Label>First Name</Label>
+                      <Label htmlFor="reg-first">First Name</Label>
                       <Input
+                        id="reg-first"
                         placeholder="Rahul"
                         value={regForm.firstName}
                         onChange={(e) => setRegForm((p) => ({ ...p, firstName: e.target.value }))}
@@ -526,8 +493,9 @@ export default function Login() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label>Last Name</Label>
+                      <Label htmlFor="reg-last">Last Name</Label>
                       <Input
+                        id="reg-last"
                         placeholder="Sharma"
                         value={regForm.lastName}
                         onChange={(e) => setRegForm((p) => ({ ...p, lastName: e.target.value }))}
@@ -536,8 +504,9 @@ export default function Login() {
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Mobile Number</Label>
+                    <Label htmlFor="reg-mobile">Mobile Number</Label>
                     <Input
+                      id="reg-mobile"
                       type="tel"
                       placeholder="9876543210"
                       value={regForm.mobile}
@@ -547,8 +516,14 @@ export default function Login() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>PAN Number <span className="text-xs text-muted-foreground font-normal">(Optional — add later when applying)</span></Label>
+                    <Label htmlFor="reg-pan">
+                      PAN Number{" "}
+                      <span className="text-xs text-muted-foreground font-normal">
+                        (Optional — add later when applying)
+                      </span>
+                    </Label>
                     <Input
+                      id="reg-pan"
                       placeholder="ABCDE1234F"
                       value={regForm.pan}
                       onChange={(e) => setRegForm((p) => ({ ...p, pan: e.target.value.toUpperCase() }))}
@@ -557,20 +532,21 @@ export default function Login() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Password</Label>
+                    <Label htmlFor="reg-password">Password</Label>
                     <div className="relative">
                       <Input
+                        id="reg-password"
                         type={showPassword ? "text" : "password"}
                         placeholder="Min 8 characters"
                         value={regForm.password}
                         onChange={(e) => setRegForm((p) => ({ ...p, password: e.target.value }))}
                         required
-                        className="h-11 pr-11"
+                        className="pr-10"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-0 top-0 bottom-0 w-11 flex items-center justify-center text-muted-foreground hover:text-foreground"
+                        className="absolute right-0 top-0 bottom-0 w-10 flex items-center justify-center text-muted-foreground hover:text-foreground"
                         aria-label="Toggle password visibility"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -578,8 +554,9 @@ export default function Login() {
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Confirm Password</Label>
+                    <Label htmlFor="reg-confirm">Confirm Password</Label>
                     <Input
+                      id="reg-confirm"
                       type="password"
                       placeholder="Re-enter password"
                       value={regForm.confirmPassword}
@@ -588,45 +565,51 @@ export default function Login() {
                     />
                   </div>
 
-                  <div className="space-y-2 pt-1 text-xs text-muted-foreground">
-                    <label className="flex items-start gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
+                  <div className="space-y-2.5 pt-1">
+                    <div className="flex items-start gap-2.5">
+                      <Checkbox
+                        id="reg-terms"
                         checked={regForm.termsAccepted}
-                        onChange={(e) => setRegForm((p) => ({ ...p, termsAccepted: e.target.checked }))}
-                        className="mt-0.5 h-4 w-4 accent-cyan-500"
+                        onCheckedChange={(checked) =>
+                          setRegForm((p) => ({ ...p, termsAccepted: checked === true }))
+                        }
+                        className="mt-0.5"
                       />
-                      <span>
+                      <Label htmlFor="reg-terms" className="text-xs font-normal leading-relaxed text-muted-foreground cursor-pointer">
                         I agree to Krediflo&apos;s{" "}
-                        <Link href="/terms" className="text-cyan-500 hover:underline">Terms of Use</Link> and{" "}
-                        <Link href="/privacy-policy" className="text-cyan-500 hover:underline">Privacy Policy</Link>,
+                        <Link href="/terms" className="text-primary font-medium hover:underline">Terms of Use</Link> and{" "}
+                        <Link href="/privacy-policy" className="text-primary font-medium hover:underline">Privacy Policy</Link>,
                         and consent to processing my account data under the DPDP Act 2023. (No credit score pull at sign-up.)
-                      </span>
-                    </label>
-                    <label className="flex items-start gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
+                      </Label>
+                    </div>
+                    <div className="flex items-start gap-2.5">
+                      <Checkbox
+                        id="reg-notify"
                         checked={regForm.notificationsConsent}
-                        onChange={(e) => setRegForm((p) => ({ ...p, notificationsConsent: e.target.checked }))}
-                        className="mt-0.5 h-4 w-4 accent-cyan-500"
+                        onCheckedChange={(checked) =>
+                          setRegForm((p) => ({ ...p, notificationsConsent: checked === true }))
+                        }
+                        className="mt-0.5"
                       />
-                      <span>Send me loan status alerts via SMS, WhatsApp, or email (optional).</span>
-                    </label>
+                      <Label htmlFor="reg-notify" className="text-xs font-normal leading-relaxed text-muted-foreground cursor-pointer">
+                        Send me loan status alerts via SMS, WhatsApp, or email (optional).
+                      </Label>
+                    </div>
                   </div>
 
-                  <Button type="submit" className="w-full h-11" disabled={loading}>
-                    {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ArrowRight className="w-4 h-4 mr-2" />}
+                  <Button type="submit" className="w-full gap-2" disabled={loading}>
+                    {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
                     Create Account
                   </Button>
-                  <p className="text-center text-[11px] text-muted-foreground flex items-center justify-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-cyan-500" /> Recorded in your DPDP consent ledger
+                  <p className="text-center text-xs text-muted-foreground flex items-center justify-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-primary" /> Recorded in your DPDP consent ledger
                   </p>
-                </motion.form>
-              )}
-            </AnimatePresence>
-          </CardContent>
+                </form>
+              </TabsContent>
+            </CardContent>
+          </Tabs>
         </Card>
-      </motion.div>
+      </div>
     </div>
   );
 }

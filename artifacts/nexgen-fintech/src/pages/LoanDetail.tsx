@@ -14,6 +14,9 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BankStatementAnalyser } from "@/components/BankStatementAnalyser";
@@ -1247,15 +1250,16 @@ export default function LoanDetail() {
                         <Label className="text-xs text-muted-foreground mb-1.5 block">
                           Document Category
                         </Label>
-                        <select
-                          value={uploadLabel}
-                          onChange={(e) => setUploadLabel(e.target.value)}
-                          className="h-11 w-full px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                        >
-                          {UPLOAD_LABELS.map((l) => (
-                            <option key={l} value={l}>{l}</option>
-                          ))}
-                        </select>
+                        <Select value={uploadLabel} onValueChange={setUploadLabel}>
+                          <SelectTrigger className="h-11 w-full">
+                            <SelectValue placeholder="Select category" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {UPLOAD_LABELS.map((l) => (
+                              <SelectItem key={l} value={l}>{l}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="flex items-end">
                         <input

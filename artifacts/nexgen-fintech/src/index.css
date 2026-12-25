@@ -76,56 +76,56 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  --background: 210 40% 98%;
-  --foreground: 222.2 84% 4.9%;
+  --background: 210 33% 98%;
+  --foreground: 222.2 47% 11%;
 
-  --border: 214.3 31.8% 91.4%;
+  --border: 214.3 26% 89%;
 
   --card: 0 0% 100%;
-  --card-foreground: 222.2 84% 4.9%;
-  --card-border: 214.3 31.8% 91.4%;
+  --card-foreground: 222.2 47% 11%;
+  --card-border: 214.3 26% 89%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 222.2 84% 4.9%;
-  --popover-border: 214.3 31.8% 91.4%;
+  --popover-foreground: 222.2 47% 11%;
+  --popover-border: 214.3 26% 89%;
 
-  --primary: 195 100% 50%;
-  --primary-foreground: 222 47% 11%;
+  --primary: 199 89% 38%;
+  --primary-foreground: 0 0% 100%;
 
-  --secondary: 210 40% 96.1%;
-  --secondary-foreground: 222.2 47.4% 11.2%;
+  --secondary: 210 30% 95%;
+  --secondary-foreground: 222.2 47% 15%;
 
-  --muted: 210 40% 96.1%;
-  --muted-foreground: 215.4 16.3% 46.9%;
+  --muted: 210 30% 95%;
+  --muted-foreground: 215.4 16.3% 43%;
 
-  --accent: 210 40% 96.1%;
-  --accent-foreground: 222.2 47.4% 11.2%;
+  --accent: 204 45% 94%;
+  --accent-foreground: 222.2 47% 12%;
 
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 40% 98%;
+  --destructive: 0 74% 50%;
+  --destructive-foreground: 0 0% 100%;
 
-  --input: 214.3 31.8% 91.4%;
-  --ring: 195 100% 50%;
+  --input: 214.3 26% 87%;
+  --ring: 199 89% 38%;
 
-  --chart-1: 195 100% 50%;
-  --chart-2: 220 80% 50%;
-  --chart-3: 340 80% 50%;
-  --chart-4: 40 80% 50%;
-  --chart-5: 280 80% 50%;
+  --chart-1: 199 89% 42%;
+  --chart-2: 220 75% 52%;
+  --chart-3: 340 75% 52%;
+  --chart-4: 38 92% 50%;
+  --chart-5: 162 72% 40%;
 
-  --sidebar: 222.2 84% 4.9%;
+  --sidebar: 222.2 47% 9%;
   --sidebar-foreground: 210 40% 98%;
   --sidebar-border: 215 28% 17%;
-  --sidebar-primary: 195 100% 50%;
+  --sidebar-primary: 195 96% 48%;
   --sidebar-primary-foreground: 222 47% 11%;
   --sidebar-accent: 215 28% 17%;
   --sidebar-accent-foreground: 210 40% 98%;
-  --sidebar-ring: 195 100% 50%;
+  --sidebar-ring: 195 96% 48%;
 
   --app-font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --app-font-serif: Georgia, serif;
-  --app-font-mono: Menlo, monospace;
-  --radius: 0.5rem;
+  --app-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius: 0.625rem;
 
   --sidebar-primary-border: hsl(var(--sidebar-primary));
   --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
