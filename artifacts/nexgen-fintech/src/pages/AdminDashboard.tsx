@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
-import { Users, TrendingUp, FileText, CheckCircle, Clock, Plus, ArrowRight, LayoutDashboard, Zap, Code2 } from "lucide-react";
+import { Users, TrendingUp, FileText, CheckCircle, Clock, Plus, ArrowRight, LayoutDashboard, Zap, Code2, LayoutTemplate } from "lucide-react";
 
 const LOAN_TYPE_COLORS = ["#00D2FF", "#2563EB", "#8b5cf6", "#0F172A"];
 
@@ -81,6 +81,11 @@ export default function AdminDashboard() {
             <Link href="/admin/development">
               <Button variant="outline" data-testid="button-development">
                 <Code2 className="w-4 h-4" /> Development
+              </Button>
+            </Link>
+            <Link href="/admin/pages">
+              <Button variant="outline" data-testid="button-page-builder">
+                <LayoutTemplate className="w-4 h-4" /> Page Builder
               </Button>
             </Link>
             <Link href="/admin/create">

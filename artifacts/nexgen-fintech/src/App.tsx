@@ -8,6 +8,9 @@ import {
 import AdminQuickCheck from "@/pages/AdminQuickCheck";
 import AdminDevelopment from "@/pages/AdminDevelopment";
 import AdminPassword from "@/pages/AdminPassword";
+import AdminPages from "@/pages/AdminPages";
+import AdminPageBuilder from "@/pages/AdminPageBuilder";
+import DynamicPage from "@/pages/DynamicPage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
 import { ThemeProvider } from "next-themes";
@@ -130,6 +133,16 @@ function Router() {
             <AdminPassword />
           </RequireAdmin>
         </Route>
+        <Route path="/admin/pages">
+          <RequireAdmin>
+            <AdminPages />
+          </RequireAdmin>
+        </Route>
+        <Route path="/admin/pages/:slug/edit">
+          <RequireAdmin>
+            <AdminPageBuilder />
+          </RequireAdmin>
+        </Route>
 
         <Route path="/profile/detail-sheet">
           <RequireUser>
@@ -150,6 +163,8 @@ function Router() {
         <Route path="/grievance-redressal" component={GrievancePage} />
         <Route path="/about" component={AboutPage} />
         <Route path="/contact" component={ContactPage} />
+
+        <Route path="/p/:slug" component={DynamicPage} />
 
         <Route component={NotFound} />
       </Switch>

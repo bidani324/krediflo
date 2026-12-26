@@ -369,6 +369,10 @@ function EditUserDialog({ user, open, onClose }: { user: User | null; open: bool
   const qc = useQueryClient();
   const [form, setForm] = useState<Partial<User>>({});
 
+  useEffect(() => {
+    if (open) setForm({});
+  }, [user?.id, open]);
+
   const mutation = useMutation({
     mutationFn: (data: any) => apiFetch(`/api/admin/users/${user!.id}`, {
       method: "PATCH",
@@ -430,7 +434,15 @@ function EditUserDialog({ user, open, onClose }: { user: User | null; open: bool
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button
             disabled={mutation.isPending}
-            onClick={() => mutation.mutate({ ...form, pan: (form.pan ?? user.pan)?.toUpperCase() })}
+            onClick={() => {
+              const payload: Record<string, unknown> = { ...form };
+              if (form.pan !== undefined) {
+                const normalized = form.pan.trim().toUpperCase();
+                if (normalized) payload.pan = normalized;
+                else delete payload.pan;
+              }
+              mutation.mutate(payload);
+            }}
           >
             {mutation.isPending ? "Saving…" : "Save Changes"}
           </Button>

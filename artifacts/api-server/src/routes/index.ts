@@ -14,6 +14,7 @@ import adminDevelopmentRouter from "./admin-development";
 import profileRouter from "./profile";
 import uploadsRouter from "./uploads";
 import publicRouter from "./public";
+import pagesRouter from "./pages";
 
 const router: IRouter = Router();
 
@@ -36,6 +37,7 @@ router.use("/admin/quick-check", limitVerificationPosts, adminQuickCheckRouter);
 router.use("/surepass", limitVerificationPosts, surepassRouter);
 router.use("/finpass", limitVerificationPosts, finpassRouter);
 router.use(publicRouter);
+router.use(pagesRouter);
 router.use(adminUsersRouter);
 router.use(profileRouter);
 router.use(uploadsRouter);

@@ -7,3 +7,4 @@ export * from "./loan-uploads";
 export * from "./sessions";
 export * from "./api-configs";
 export * from "./trust-auth";
+export * from "./cms-pages";

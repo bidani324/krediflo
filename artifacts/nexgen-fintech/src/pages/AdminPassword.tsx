@@ -55,6 +55,7 @@ export default function AdminPassword() {
                 <Label htmlFor={id}>{label}</Label>
                 <Input id={id} type="password" required value={value} autoComplete={autoComplete}
                   minLength={id === "current-password" ? undefined : 12}
+                  maxLength={id === "current-password" ? 128 : 72}
                   onChange={(e) => set(e.target.value)} />
               </div>
             ))}
