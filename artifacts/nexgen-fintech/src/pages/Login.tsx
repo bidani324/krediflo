@@ -1,3 +1,4 @@
+import { SignInLayout } from "@/components/SignInLayout";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
@@ -22,6 +23,13 @@ import {
 } from "lucide-react";
 
 type Mode = "login" | "register" | "otp" | "forgot";
+
+const TITLES: Record<Mode, string> = {
+  login: "Welcome back",
+  register: "Create an account",
+  otp: "Sign in with OTP",
+  forgot: "Reset your password",
+};
 
 export default function Login() {
   const [mode, setMode] = useState<Mode>("login");
@@ -235,38 +243,18 @@ export default function Login() {
   const activeTab = mode === "register" ? "register" : "login";
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center bg-background px-4 py-14">
+    <SignInLayout
+      portal="customer"
+      title={TITLES[mode]}
+      description="Manage your loans, check documents and track your applications."
+    >
       <SeoHead
         title="Sign In or Create Account"
         description="Sign in to Krediflo to apply for loans, manage DPDP consents, and track lender approval status live."
         path="/login"
       />
-      <div className="w-full max-w-md space-y-5">
-        <div className="text-center">
-          <h1 className="text-3xl font-bold tracking-tight inline-flex items-center justify-center gap-2.5">
-            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" className="shrink-0" aria-hidden="true">
-              <rect width="32" height="32" rx="7" fill="#0F172A" />
-              <line x1="9" y1="7" x2="9" y2="25" stroke="white" strokeWidth="2.8" strokeLinecap="round" />
-              <line x1="9" y1="16" x2="20" y2="7" stroke="white" strokeWidth="2.8" strokeLinecap="round" />
-              <line x1="9" y1="16" x2="22" y2="25" stroke="url(#lkf)" strokeWidth="2.8" strokeLinecap="round" />
-              <line x1="17" y1="24" x2="24" y2="27" stroke="#00D2FF" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
-              <defs>
-                <linearGradient id="lkf" x1="9" y1="16" x2="22" y2="25" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="white" />
-                  <stop offset="1" stopColor="#00D2FF" />
-                </linearGradient>
-              </defs>
-            </svg>
-            <span className="inline-flex">
-              <span>Kredi</span>
-              <span className="text-primary">flo</span>
-            </span>
-          </h1>
-          <p className="text-muted-foreground mt-1.5 text-sm">Seamless Data. Effortless Credit.</p>
-        </div>
-
         {nextPath && (
-          <Alert className="border-primary/25 bg-primary/5">
+          <Alert className="mb-5 border-primary/25 bg-primary/5">
             <Info className="h-4 w-4 text-primary" />
             <AlertDescription className="text-xs leading-relaxed">
               {nextPath.startsWith("/apply")
@@ -276,14 +264,14 @@ export default function Login() {
           </Alert>
         )}
 
-        <Card className="border-border shadow-md">
+        <Card className="border-border">
           <Tabs value={activeTab} onValueChange={(v) => setMode(v as Mode)}>
             <CardHeader className="pb-4">
               <TabsList className="grid grid-cols-2 w-full">
-                <TabsTrigger value="login" className="gap-1.5">
+                <TabsTrigger value="login" className="gap-1.5 px-1 sm:px-3">
                   <LogIn className="w-3.5 h-3.5" /> Sign In
                 </TabsTrigger>
-                <TabsTrigger value="register" className="gap-1.5">
+                <TabsTrigger value="register" className="gap-1.5 px-1 sm:px-3">
                   <UserPlus className="w-3.5 h-3.5" /> Create Account
                 </TabsTrigger>
               </TabsList>
@@ -296,7 +284,7 @@ export default function Login() {
                     <div className="space-y-1.5">
                       <Label htmlFor="mobile">Mobile Number</Label>
                       <Input
-                        id="mobile"
+                        id="mobile" autoComplete="username"
                         type="tel"
                         placeholder="9876543210"
                         value={loginForm.mobile}
@@ -318,7 +306,7 @@ export default function Login() {
                       </div>
                       <div className="relative">
                         <Input
-                          id="password"
+                          id="password" autoComplete="current-password"
                           type={showPassword ? "text" : "password"}
                           placeholder="••••••••"
                           value={loginForm.password}
@@ -343,12 +331,12 @@ export default function Login() {
                     <Button
                       type="button"
                       variant="outline"
-                      className="w-full text-xs gap-2"
+                      className="w-full whitespace-normal text-sm gap-2"
                       onClick={() => setMode("otp")}
                     >
                       <Smartphone className="w-3.5 h-3.5" />
                       Sign in with OTP
-                      {otpStatus && !otpStatus.smsConfigured ? " (Gateway setup required)" : ""}
+                      {otpStatus && !otpStatus.smsConfigured ? " (Not configured)" : ""}
                     </Button>
                     <p className="text-center text-xs text-muted-foreground">
                       By signing in, you agree to our{" "}
@@ -454,7 +442,7 @@ export default function Login() {
                         <div className="space-y-1.5">
                           <Label htmlFor="fg-pass">New Password (min 8 chars)</Label>
                           <Input
-                            id="fg-pass"
+                            id="fg-pass" autoComplete="new-password"
                             type="password"
                             value={forgotForm.newPassword}
                             onChange={(e) => setForgotForm((p) => ({ ...p, newPassword: e.target.value }))}
@@ -485,7 +473,7 @@ export default function Login() {
                     <div className="space-y-1.5">
                       <Label htmlFor="reg-first">First Name</Label>
                       <Input
-                        id="reg-first"
+                        id="reg-first" autoComplete="given-name"
                         placeholder="Rahul"
                         value={regForm.firstName}
                         onChange={(e) => setRegForm((p) => ({ ...p, firstName: e.target.value }))}
@@ -495,7 +483,7 @@ export default function Login() {
                     <div className="space-y-1.5">
                       <Label htmlFor="reg-last">Last Name</Label>
                       <Input
-                        id="reg-last"
+                        id="reg-last" autoComplete="family-name"
                         placeholder="Sharma"
                         value={regForm.lastName}
                         onChange={(e) => setRegForm((p) => ({ ...p, lastName: e.target.value }))}
@@ -506,7 +494,7 @@ export default function Login() {
                   <div className="space-y-1.5">
                     <Label htmlFor="reg-mobile">Mobile Number</Label>
                     <Input
-                      id="reg-mobile"
+                      id="reg-mobile" autoComplete="tel"
                       type="tel"
                       placeholder="9876543210"
                       value={regForm.mobile}
@@ -535,7 +523,7 @@ export default function Login() {
                     <Label htmlFor="reg-password">Password</Label>
                     <div className="relative">
                       <Input
-                        id="reg-password"
+                        id="reg-password" autoComplete="new-password"
                         type={showPassword ? "text" : "password"}
                         placeholder="Min 8 characters"
                         value={regForm.password}
@@ -556,7 +544,7 @@ export default function Login() {
                   <div className="space-y-1.5">
                     <Label htmlFor="reg-confirm">Confirm Password</Label>
                     <Input
-                      id="reg-confirm"
+                      id="reg-confirm" autoComplete="new-password"
                       type="password"
                       placeholder="Re-enter password"
                       value={regForm.confirmPassword}
@@ -609,7 +597,6 @@ export default function Login() {
             </CardContent>
           </Tabs>
         </Card>
-      </div>
-    </div>
+    </SignInLayout>
   );
 }

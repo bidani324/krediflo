@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,9 +21,7 @@ import {
   Zap,
   Link2,
   FileBarChart2,
-  Upload,
   Copy,
-  Clock,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { BankStatementAnalyser } from "@/components/BankStatementAnalyser";
@@ -345,7 +343,7 @@ function PanTab() {
             <Input id="pan-number" placeholder="ABCDE1234F" maxLength={10} value={pan} onChange={e => setPan(e.target.value.toUpperCase())} className="mt-1 font-mono tracking-widest" />
             <p className="text-xs text-muted-foreground mt-1">Enter the 10-character PAN</p>
           </div>
-          <Button className="w-full bg-cyan-600 hover:bg-cyan-700 text-white" disabled={disabled} onClick={handleFetch}>
+          <Button className="w-full" disabled={disabled} onClick={handleFetch}>
             {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Verifying…</> : <><Zap className="w-4 h-4 mr-2" /> Verify PAN</>}
           </Button>
         </CardContent>

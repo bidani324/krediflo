@@ -13,6 +13,7 @@
  *   Tab 2: "Loan sheet"   — existing loan obligations table
  */
 
+import { isCompromisedPassword } from "../lib/compromised-password";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
@@ -42,7 +43,7 @@ const createCustomerSchema = z.object({
 const createAdminSchema = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().email().max(254),
-  password: z.string().min(8, "Password must be at least 8 characters").max(128),
+  password: z.string().min(8, "Password must be at least 8 characters").max(128).refine((v) => !isCompromisedPassword(v), "This password has been published and cannot be used"),
 });
 
 function parsePositiveId(raw: unknown): number | null {

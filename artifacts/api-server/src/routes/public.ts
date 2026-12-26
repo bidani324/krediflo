@@ -6,7 +6,7 @@
 import { Router } from "express";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod/v4";
-import { db, callbackRequestsTable, userConsentsTable } from "@workspace/db";
+import { db, callbackRequestsTable, userConsentsTable, usersTable } from "@workspace/db";
 import { requireAdmin, requireUser } from "../middleware/auth";
 import { authLimiter } from "../middleware/rate-limit";
 import { recordConsent, type ConsentType } from "../lib/otp";
@@ -57,7 +57,8 @@ router.post("/public/callback", authLimiter, async (req, res) => {
         mobile,
         consentType: "terms_privacy",
         granted: true,
-        source: source || "callback_form",
+        // Public form: the number is not verified, and the receipt says so.
+        source: "callback_form_unverified",
         req,
       });
     } catch (consentErr) {
@@ -83,12 +84,11 @@ const consentSchema = z.object({
     "status_notifications",
   ]),
   granted: z.boolean(),
-  mobile: z.string().trim().regex(/^[6-9]\d{9}$/).optional(),
   policyVersion: z.string().trim().max(40).optional(),
   source: z.string().trim().max(60).optional(),
 });
 
-router.post("/consents", authLimiter, async (req, res) => {
+router.post("/consents", authLimiter, requireUser, async (req, res) => {
   const parsed = consentSchema.safeParse(req.body);
   if (!parsed.success) {
     return void res.status(400).json({
@@ -96,9 +96,14 @@ router.post("/consents", authLimiter, async (req, res) => {
     });
   }
   try {
+    const [user] = await db
+      .select({ mobile: usersTable.mobile })
+      .from(usersTable)
+      .where(eq(usersTable.id, req.session.userId!))
+      .limit(1);
     const receipt = await recordConsent({
-      userId: req.session.userId ?? null,
-      mobile: parsed.data.mobile ?? null,
+      userId: req.session.userId!,
+      mobile: user?.mobile ?? null,
       consentType: parsed.data.consentType as ConsentType,
       granted: parsed.data.granted,
       policyVersion: parsed.data.policyVersion,

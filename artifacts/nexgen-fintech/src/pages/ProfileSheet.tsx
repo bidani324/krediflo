@@ -198,7 +198,7 @@ export default function ProfileSheet() {
           <div className="flex gap-3">
             <Link href="/dashboard"><Button variant="outline" size="sm">← Dashboard</Button></Link>
             <Button
-              className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white gap-2"
+              className="btn-flow gap-2"
               onClick={handleSave}
               disabled={mutation.isPending}
             >
@@ -387,7 +387,7 @@ export default function ProfileSheet() {
 
         <div className="mt-6 flex justify-end">
           <Button
-            className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white gap-2 px-8"
+            className="btn-flow gap-2 px-8"
             onClick={handleSave}
             disabled={mutation.isPending}
           >

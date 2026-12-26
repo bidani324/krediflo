@@ -17,7 +17,7 @@
  */
 
 import crypto from "node:crypto";
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import type { Request } from "express";
 import { db, otpChallengesTable, userConsentsTable } from "@workspace/db";
 import { resolveApiEndpoint } from "./api-config";
@@ -39,6 +39,7 @@ export const CURRENT_POLICY_VERSION = "2026-12-v1";
 const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_COOLDOWN_MS = 45 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
+const OTP_MAX_PER_HOUR = 5;
 
 const EPHEMERAL_OTP_SECRET = crypto.randomBytes(32).toString("hex");
 
@@ -71,11 +72,7 @@ export function verifyOtpHash(code: string, salt: string, expectedHex: string): 
 }
 
 export function getClientIp(req: Request): string | null {
-  const xff = req.headers["x-forwarded-for"];
-  if (typeof xff === "string" && xff.trim()) {
-    return xff.split(",")[0].trim().slice(0, 64);
-  }
-  return req.socket?.remoteAddress?.slice(0, 64) ?? null;
+  return (req.ip ?? req.socket?.remoteAddress)?.slice(0, 64) ?? null;
 }
 
 export interface DispatchOtpResult {
@@ -117,41 +114,51 @@ export async function createAndDispatchOtp(opts: {
     return { status: 503, error: "Configured OTP gateway host is not permitted." };
   }
 
-  // Enforce per-mobile resend cooldown
-  const cooldownThreshold = new Date(Date.now() - OTP_COOLDOWN_MS);
-  const recent = await db
-    .select({ id: otpChallengesTable.id })
-    .from(otpChallengesTable)
-    .where(
-      and(
-        eq(otpChallengesTable.mobile, opts.mobile),
-        eq(otpChallengesTable.purpose, opts.purpose),
-        gt(otpChallengesTable.createdAt, cooldownThreshold),
-      ),
-    )
-    .limit(1);
-
-  if (recent.length > 0) {
-    return { status: 429, error: "Please wait 45 seconds before requesting another OTP." };
-  }
-
   const code = generateOtpCode();
   const salt = crypto.randomBytes(16).toString("hex");
   const codeHash = hashOtpCode(code, salt);
   const expiresAt = new Date(Date.now() + OTP_TTL_MS);
 
-  await db.insert(otpChallengesTable).values({
-    mobile: opts.mobile,
-    email: opts.email ?? null,
-    channel,
-    purpose: opts.purpose,
-    codeHash,
-    salt,
-    attempts: 0,
-    maxAttempts: OTP_MAX_ATTEMPTS,
-    expiresAt,
-    ipAddress: getClientIp(opts.req),
+  // The per-mobile lock makes the cooldown and hourly cap hold under parallel requests.
+  const limitError = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"otp:" + opts.mobile}))`);
+    const lastHour = await tx
+      .select({ createdAt: otpChallengesTable.createdAt, purpose: otpChallengesTable.purpose })
+      .from(otpChallengesTable)
+      .where(
+        and(
+          eq(otpChallengesTable.mobile, opts.mobile),
+          gt(otpChallengesTable.createdAt, new Date(Date.now() - 60 * 60 * 1000)),
+        ),
+      );
+    if (
+      lastHour.some(
+        (r) => r.purpose === opts.purpose && r.createdAt.getTime() > Date.now() - OTP_COOLDOWN_MS,
+      )
+    ) {
+      return "Please wait 45 seconds before requesting another OTP.";
+    }
+    if (lastHour.length >= OTP_MAX_PER_HOUR) {
+      return "Too many OTP requests for this number. Please try again in an hour.";
+    }
+    await tx.insert(otpChallengesTable).values({
+      mobile: opts.mobile,
+      email: opts.email ?? null,
+      channel,
+      purpose: opts.purpose,
+      codeHash,
+      salt,
+      attempts: 0,
+      maxAttempts: OTP_MAX_ATTEMPTS,
+      expiresAt,
+      ipAddress: getClientIp(opts.req),
+    });
+    return null;
   });
+
+  if (limitError) {
+    return { status: 429, error: limitError };
+  }
 
   const message = `Your Krediflo verification code is ${code}. Valid for 5 minutes. Do not share this OTP with anyone.`;
 
@@ -213,25 +220,37 @@ export async function verifyAndConsumeOtp(opts: {
     return { ok: false, error: "OTP expired or not found. Please request a new code." };
   }
 
-  if (challenge.attempts >= challenge.maxAttempts) {
+  // Reserve an attempt atomically so parallel guesses cannot exceed the limit.
+  const [reserved] = await db
+    .update(otpChallengesTable)
+    .set({ attempts: sql`${otpChallengesTable.attempts} + 1` })
+    .where(
+      and(
+        eq(otpChallengesTable.id, challenge.id),
+        lt(otpChallengesTable.attempts, otpChallengesTable.maxAttempts),
+        isNull(otpChallengesTable.consumedAt),
+      ),
+    )
+    .returning({ id: otpChallengesTable.id });
+
+  if (!reserved) {
     return { ok: false, error: "Too many incorrect attempts. Please request a new OTP." };
   }
 
-  const matched = verifyOtpHash(opts.code, challenge.salt, challenge.codeHash);
-  if (!matched) {
-    await db
-      .update(otpChallengesTable)
-      .set({ attempts: challenge.attempts + 1 })
-      .where(eq(otpChallengesTable.id, challenge.id));
+  if (!verifyOtpHash(opts.code, challenge.salt, challenge.codeHash)) {
     return { ok: false, error: "Invalid OTP code. Please try again." };
   }
 
-  await db
+  // A code can be consumed only once, even by simultaneous correct requests.
+  const [consumed] = await db
     .update(otpChallengesTable)
-    .set({ consumedAt: now, attempts: challenge.attempts + 1 })
-    .where(eq(otpChallengesTable.id, challenge.id));
+    .set({ consumedAt: now })
+    .where(and(eq(otpChallengesTable.id, challenge.id), isNull(otpChallengesTable.consumedAt)))
+    .returning({ id: otpChallengesTable.id });
 
-  return { ok: true };
+  return consumed
+    ? { ok: true }
+    : { ok: false, error: "OTP already used. Please request a new code." };
 }
 
 export const CONSENT_TEXT_MAP: Record<ConsentType, string> = {

@@ -1,17 +1,7 @@
 <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="180" height="180" rx="36" fill="#0F172A"/>
-  <!-- K vertical stroke -->
-  <line x1="46" y1="34" x2="46" y2="146" stroke="white" stroke-width="22" stroke-linecap="round"/>
-  <!-- K upper diagonal -->
-  <line x1="46" y1="90" x2="142" y2="34" stroke="white" stroke-width="22" stroke-linecap="round"/>
-  <!-- K lower diagonal — white-to-cyan flow -->
-  <defs>
-    <linearGradient id="kflow" x1="46" y1="90" x2="142" y2="146" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="white"/>
-      <stop offset="100%" stop-color="#00D2FF"/>
-    </linearGradient>
-  </defs>
-  <path d="M46 90 Q88 112 142 146" stroke="url(#kflow)" stroke-width="22" stroke-linecap="round" fill="none"/>
-  <!-- Wave accent -->
-  <path d="M34 161 Q72 149 108 161 Q132 169 148 161" stroke="#00D2FF" stroke-width="7" stroke-linecap="round" fill="none" opacity="0.65"/>
+  <rect width="180" height="180" rx="28" fill="#331238"/>
+  <path d="M33 12h114v156H33z" fill="#F3EEF5"/>
+  <path d="m45 25 75 21v122H45z" fill="#D93A73"/>
+  <path d="m53 101 48-57M56 102l62 56" stroke="#331238" stroke-linecap="round" stroke-linejoin="round" stroke-width="12"/>
+  <circle cx="132" cy="112" r="5" fill="#F6B01E"/>
 </svg>

@@ -72,3 +72,10 @@ export async function revokeUserSessions(userId: number): Promise<void> {
     sql`DELETE FROM "user_sessions" WHERE ("sess"->>'userId') = ${String(userId)}`,
   );
 }
+
+/** Signs an admin out everywhere except the session making the request. */
+export async function revokeOtherAdminSessions(adminId: number, currentSid: string): Promise<void> {
+  await db.execute(
+    sql`DELETE FROM "user_sessions" WHERE ("sess"->>'adminId') = ${String(adminId)} AND "sid" <> ${currentSid}`,
+  );
+}

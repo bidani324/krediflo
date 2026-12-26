@@ -257,7 +257,7 @@ export default function AdminCreateApplication() {
 
             <Button
               type="submit"
-              className="w-full bg-cyan-600 hover:bg-cyan-700 text-white"
+              className="w-full"
               disabled={createMutation.isPending}
               data-testid="button-submit"
             >

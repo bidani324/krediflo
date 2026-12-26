@@ -1,7 +1,15 @@
-import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
+import {
+  Switch,
+  Route,
+  Router as WouterRouter,
+  Redirect,
+  useLocation,
+} from "wouter";
 import AdminQuickCheck from "@/pages/AdminQuickCheck";
 import AdminDevelopment from "@/pages/AdminDevelopment";
+import AdminPassword from "@/pages/AdminPassword";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MotionConfig } from "framer-motion";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -45,7 +53,8 @@ function RequireUser({ children }: { children: React.ReactNode }) {
   const { user, isLoadingUser } = useAuth();
   const [location] = useLocation();
   if (isLoadingUser) return null;
-  if (!user) return <Redirect to={`/login?next=${encodeURIComponent(location)}`} />;
+  if (!user)
+    return <Redirect to={`/login?next=${encodeURIComponent(location)}`} />;
   return <>{children}</>;
 }
 
@@ -65,39 +74,67 @@ function Router() {
         <Route path="/admin/login" component={AdminLogin} />
 
         <Route path="/apply">
-          <RequireUser><Apply /></RequireUser>
+          <RequireUser>
+            <Apply />
+          </RequireUser>
         </Route>
         <Route path="/dashboard">
-          <RequireUser><Dashboard /></RequireUser>
+          <RequireUser>
+            <Dashboard />
+          </RequireUser>
         </Route>
         <Route path="/dashboard/:loanId">
-          <RequireUser><LoanDetail /></RequireUser>
+          <RequireUser>
+            <LoanDetail />
+          </RequireUser>
         </Route>
 
         <Route path="/admin">
-          <RequireAdmin><AdminDashboard /></RequireAdmin>
+          <RequireAdmin>
+            <AdminDashboard />
+          </RequireAdmin>
         </Route>
         <Route path="/admin/loans">
-          <RequireAdmin><AdminLoans /></RequireAdmin>
+          <RequireAdmin>
+            <AdminLoans />
+          </RequireAdmin>
         </Route>
         <Route path="/admin/loans/:loanId">
-          <RequireAdmin><AdminLoanDetail /></RequireAdmin>
+          <RequireAdmin>
+            <AdminLoanDetail />
+          </RequireAdmin>
         </Route>
         <Route path="/admin/create">
-          <RequireAdmin><AdminCreateApplication /></RequireAdmin>
+          <RequireAdmin>
+            <AdminCreateApplication />
+          </RequireAdmin>
         </Route>
         <Route path="/admin/users">
-          <RequireAdmin><AdminUsers /></RequireAdmin>
+          <RequireAdmin>
+            <AdminUsers />
+          </RequireAdmin>
         </Route>
         <Route path="/admin/quick-check">
-          <RequireAdmin><AdminQuickCheck /></RequireAdmin>
+          <RequireAdmin>
+            <AdminQuickCheck />
+          </RequireAdmin>
         </Route>
         <Route path="/admin/development">
-          <RequireAdmin><AdminDevelopment /></RequireAdmin>
+          <RequireAdmin>
+            <AdminDevelopment />
+          </RequireAdmin>
+        </Route>
+
+        <Route path="/admin/password">
+          <RequireAdmin>
+            <AdminPassword />
+          </RequireAdmin>
         </Route>
 
         <Route path="/profile/detail-sheet">
-          <RequireUser><ProfileSheet /></RequireUser>
+          <RequireUser>
+            <ProfileSheet />
+          </RequireUser>
         </Route>
 
         <Route path="/home-loan" component={HomeLoanPage} />
@@ -122,16 +159,18 @@ function Router() {
 
 function App() {
   return (
-    <ThemeProvider defaultTheme="system" attribute="class">
+    <ThemeProvider defaultTheme="light" enableSystem attribute="class">
       <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <AuthProvider>
-            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-              <Router />
-            </WouterRouter>
-            <Toaster />
-          </AuthProvider>
-        </TooltipProvider>
+        <MotionConfig reducedMotion="user">
+          <TooltipProvider>
+            <AuthProvider>
+              <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+                <Router />
+              </WouterRouter>
+              <Toaster />
+            </AuthProvider>
+          </TooltipProvider>
+        </MotionConfig>
       </QueryClientProvider>
     </ThemeProvider>
   );

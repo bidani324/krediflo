@@ -1,3 +1,4 @@
+import { STATUS_COLORS, formatLoanAmount } from "@/lib/loan-display";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { useGetAdminDashboard, useGetStatsOverview, useGetLoanTypeStats, useGetRecentActivity } from "@workspace/api-client-react";
@@ -6,25 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { Users, TrendingUp, FileText, CheckCircle, Clock, Plus, ArrowRight, LayoutDashboard, Zap, Code2 } from "lucide-react";
-import { format } from "date-fns";
-
-const STATUS_COLORS: Record<string, string> = {
-  draft: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  submitted: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
-  docs_procured: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400",
-  under_review: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
-  sent_to_bank: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400",
-  approved: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400",
-  rejected: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-};
 
 const LOAN_TYPE_COLORS = ["#00D2FF", "#2563EB", "#8b5cf6", "#0F172A"];
-
-function formatCurrency(val: number) {
-  if (val >= 10000000) return `₹${(val / 10000000).toFixed(1)}Cr`;
-  if (val >= 100000) return `₹${(val / 100000).toFixed(1)}L`;
-  return `₹${val.toLocaleString("en-IN")}`;
-}
 
 export default function AdminDashboard() {
   const { data: dashboard, isLoading: dashLoading } = useGetAdminDashboard();
@@ -44,7 +28,7 @@ export default function AdminDashboard() {
     },
     {
       title: "Total Loan Value",
-      value: formatCurrency(stats?.totalValue ?? 0),
+      value: formatLoanAmount(stats?.totalValue ?? 0, 1),
       icon: TrendingUp,
       color: "text-cyan-500",
       bg: "bg-cyan-50 dark:bg-cyan-900/20",
@@ -68,40 +52,40 @@ export default function AdminDashboard() {
   return (
     <div className="container mx-auto px-4 py-10 max-w-7xl">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between mb-9 gap-6">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-cyan-100 dark:bg-cyan-900/30 rounded-lg">
-              <LayoutDashboard className="w-5 h-5 text-cyan-600" />
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10">
+              <LayoutDashboard className="w-5 h-5 text-primary" />
             </div>
             <div>
               <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Admin Dashboard</h1>
               <p className="text-sm text-muted-foreground">Overview of all loan applications</p>
             </div>
           </div>
-          <div className="flex gap-3 flex-wrap">
+          <div className="flex gap-2 flex-wrap">
             <Link href="/admin/users">
               <Button variant="outline" data-testid="button-manage-users">
-                <Users className="w-4 h-4 mr-2" /> Manage Users
+                <Users className="w-4 h-4" /> Manage Users
               </Button>
             </Link>
             <Link href="/admin/loans">
               <Button variant="outline" data-testid="button-view-all-loans">
-                <FileText className="w-4 h-4 mr-2" /> All Applications
+                <FileText className="w-4 h-4" /> All Applications
               </Button>
             </Link>
             <Link href="/admin/quick-check">
-              <Button variant="outline" className="border-cyan-300 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-900/20" data-testid="button-quick-check">
-                <Zap className="w-4 h-4 mr-2" /> Quick Check
+              <Button variant="outline" data-testid="button-quick-check">
+                <Zap className="w-4 h-4" /> Quick Check
               </Button>
             </Link>
             <Link href="/admin/development">
-              <Button variant="outline" className="border-slate-300 dark:border-slate-700" data-testid="button-development">
-                <Code2 className="w-4 h-4 mr-2" /> Development
+              <Button variant="outline" data-testid="button-development">
+                <Code2 className="w-4 h-4" /> Development
               </Button>
             </Link>
             <Link href="/admin/create">
-              <Button className="bg-cyan-600 hover:bg-cyan-700 text-white" data-testid="button-create-application">
-                <Plus className="w-4 h-4 mr-2" /> New Application
+              <Button data-testid="button-create-application">
+                <Plus className="w-4 h-4" /> New Application
               </Button>
             </Link>
           </div>
@@ -225,11 +209,11 @@ export default function AdminDashboard() {
                   <div key={item.id} className="py-3 flex items-center justify-between" data-testid={`activity-item-${item.id}`}>
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full bg-cyan-100 dark:bg-cyan-900/30 flex items-center justify-center flex-shrink-0">
-                        <FileText className="w-4 h-4 text-cyan-600" />
+                        <FileText className="w-4 h-4 text-primary" />
                       </div>
                       <div>
                         <p className="text-sm font-medium text-slate-900 dark:text-white">{item.applicantName}</p>
-                        <p className="text-xs text-muted-foreground">{item.action} · {formatCurrency(item.amount)}</p>
+                        <p className="text-xs text-muted-foreground">{item.action} · {formatLoanAmount(item.amount, 1)}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3">

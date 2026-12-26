@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { motion } from "framer-motion";
+import { SignInLayout } from "@/components/SignInLayout";
+import { SeoHead } from "@/components/SeoHead";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Loader2, ShieldCheck, Eye, EyeOff } from "lucide-react";
 
 export default function AdminLogin() {
@@ -43,27 +44,11 @@ export default function AdminLogin() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
-      <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-sm"
-      >
-        <div className="text-center mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto mb-4">
-            <ShieldCheck className="w-7 h-7 text-primary" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">Admin Portal</h1>
-          <p className="text-muted-foreground mt-1 text-sm">Krediflo — Restricted Access</p>
-        </div>
-
-        <Card className="border-border/60 shadow-xl">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg">Sign In</CardTitle>
-            <CardDescription>Use your admin credentials to continue</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
+    <SignInLayout portal="admin" title="Admin portal" description="Sign in with your administrator email and password.">
+      <SeoHead title="Admin sign in" path="/admin/login" description="Restricted access for Krediflo administrators." />
+      <Card>
+        <CardContent className="p-5 sm:p-7">
+            <form onSubmit={handleSubmit} className="space-y-5">
               <div className="space-y-1.5">
                 <Label htmlFor="email">Email Address</Label>
                 <Input
@@ -92,13 +77,14 @@ export default function AdminLogin() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-0 top-0 bottom-0 w-11 flex items-center justify-center text-muted-foreground hover:text-foreground"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
-              <Button type="submit" className="w-full" disabled={loading}>
+              <Button type="submit" className="mt-1 w-full" disabled={loading}>
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin mr-2" />
                 ) : (
@@ -107,12 +93,8 @@ export default function AdminLogin() {
                 Access Admin Dashboard
               </Button>
             </form>
-            <p className="text-center text-xs text-muted-foreground mt-4">
-              <a href="/login" className="hover:text-primary">← Back to user login</a>
-            </p>
-          </CardContent>
-        </Card>
-      </motion.div>
-    </div>
+        </CardContent>
+      </Card>
+    </SignInLayout>
   );
 }

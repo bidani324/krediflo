@@ -1,3 +1,4 @@
+import { PageIntro } from "@/components/PageIntro";
 import { Link } from "wouter";
 import { ShieldCheck, FileText, Scale, Building2, Mail, MapPin, Clock, CheckCircle2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,15 +22,7 @@ function LegalShell({
 }) {
   return (
     <div className="min-h-screen bg-background">
-      <section className="bg-[#030d1a] py-16 border-b border-cyan-900/30">
-        <div className="container mx-auto px-4 max-w-4xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-medium mb-4">
-            <Icon className="w-3.5 h-3.5" /> {badge}
-          </div>
-          <h1 className="text-3xl md:text-5xl font-bold text-white tracking-tight mb-3">{title}</h1>
-          <p className="text-slate-300 text-base md:text-lg max-w-2xl">{subtitle}</p>
-        </div>
-      </section>
+      <PageIntro icon={Icon} label={badge} title={title} description={subtitle} />
       <div className="container mx-auto px-4 max-w-4xl py-12 space-y-8 text-sm md:text-base text-muted-foreground leading-relaxed">
         {children}
       </div>

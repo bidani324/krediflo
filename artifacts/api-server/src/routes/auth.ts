@@ -262,16 +262,12 @@ router.post("/forgot-password", async (req, res) => {
     .limit(1);
 
   if (user && user.isActive) {
-    const result = await createAndDispatchOtp({
+    await createAndDispatchOtp({
       mobile: parsed.data.mobile,
       channel: parsed.data.channel,
       purpose: "forgot_password",
       req,
     });
-    if ("error" in result && result.status === 429) {
-      res.status(429).json({ error: result.error });
-      return;
-    }
   }
 
   res.json({

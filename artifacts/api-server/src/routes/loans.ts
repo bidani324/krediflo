@@ -1,42 +1,10 @@
 /**
- * @fileoverview Core loan processing routes for the DhanSync API server.
- *
- * This is the largest route module and covers the full loan lifecycle plus
- * several ancillary features:
- *
- *   Loan CRUD (user + admin):
- *     POST   /api/loans                       — create a new loan application
- *     GET    /api/loans                       — list loans (user: own; admin: filtered)
- *     GET    /api/loans/:id                   — get loan with applicants + documents
- *     PATCH  /api/loans/:id                   — update loan fields
- *     PATCH  /api/loans/:id/status            — admin-only status transition
- *     DELETE /api/loans/:id                   — delete a draft loan
- *
- *   Applicant management:
- *     POST   /api/loans/:id/applicants        — add a co-applicant
- *     GET    /api/loans/:id/applicants/:aid   — get applicant detail
- *     PATCH  /api/loans/:id/applicants/:aid   — update applicant fields
- *     DELETE /api/loans/:id/applicants/:aid   — remove a co-applicant
- *
- *   Document vault:
- *     GET    /api/loans/:id/applicants/:aid/documents — list fetched documents
- *
- *   Admin dashboard & reporting:
- *     GET    /api/admin/dashboard             — headline stats
- *     GET    /api/admin/loans                 — paginated loan list with filters
- *     POST   /api/admin/loans                 — manually create a loan application
- *     GET    /api/admin/loans/:id/export      — export loan package as XLSX
- *
- *   Financial calculators (public, no auth):
- *     POST   /api/loans/calculate-emi         — monthly EMI calculation
- *     POST   /api/loans/calculate-bt          — balance transfer savings
- *
- * @see lib/db/src/schema/loans.ts      — loansTable schema and enums
- * @see lib/db/src/schema/applicants.ts — applicantsTable schema
- * @see lib/api-spec/openapi.yaml       — OpenAPI contract for all endpoints
+ * Loan and applicant records, their document exports, and admin reporting.
+ * Authentication is per route; ownership checks also apply to individual records.
+ * Public financial tools live separately in calculators.ts.
  */
 
-import { Router, type IRouter, type Request, type Response } from "express";
+import { Router, type IRouter } from "express";
 import ExcelJS from "exceljs";
 import { requireUser, requireAdmin, requireUserOrAdmin } from "../middleware/auth";
 import { assertLoanAccess, assertApplicantAccess } from "../middleware/ownership";
@@ -81,10 +49,6 @@ import {
   GetLoanTypeStatsResponse,
   GetRecentActivityQueryParams,
   GetRecentActivityResponse,
-  CalculateEmiBody,
-  CalculateEmiResponse,
-  CalculateBalanceTransferBody,
-  CalculateBalanceTransferResponse,
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -1085,94 +1049,5 @@ function getActionForStatus(status: string): string {
   };
   return map[status] ?? "Status updated";
 }
-
-router.post("/calculators/emi", async (req, res): Promise<void> => {
-  const parsed = CalculateEmiBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
-
-  const { principal, interestRate, tenureMonths } = parsed.data;
-  const monthlyRate = interestRate / 12 / 100;
-
-  let emi: number;
-  if (monthlyRate === 0) {
-    emi = principal / tenureMonths;
-  } else {
-    emi =
-      (principal * monthlyRate * Math.pow(1 + monthlyRate, tenureMonths)) /
-      (Math.pow(1 + monthlyRate, tenureMonths) - 1);
-  }
-
-  const totalPayable = emi * tenureMonths;
-  const totalInterest = totalPayable - principal;
-
-  const schedule = [];
-  let balance = principal;
-
-  for (let month = 1; month <= Math.min(tenureMonths, 12); month++) {
-    const interest = balance * monthlyRate;
-    const principalPaid = emi - interest;
-    balance -= principalPaid;
-    schedule.push({
-      month,
-      payment: Math.round(emi * 100) / 100,
-      principal: Math.round(principalPaid * 100) / 100,
-      interest: Math.round(interest * 100) / 100,
-      balance: Math.max(0, Math.round(balance * 100) / 100),
-    });
-  }
-
-  res.json(
-    CalculateEmiResponse.parse({
-      emi: Math.round(emi * 100) / 100,
-      totalPayable: Math.round(totalPayable * 100) / 100,
-      totalInterest: Math.round(totalInterest * 100) / 100,
-      principal,
-      schedule,
-    })
-  );
-});
-
-router.post("/calculators/balance-transfer", async (req, res): Promise<void> => {
-  const parsed = CalculateBalanceTransferBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
-
-  const { currentPrincipal, currentRate, newRate, remainingTenureMonths, processingFee } =
-    parsed.data;
-
-  const calcEmi = (p: number, rate: number, n: number) => {
-    const r = rate / 12 / 100;
-    if (r === 0) return p / n;
-    return (p * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
-  };
-
-  const currentEmi = calcEmi(currentPrincipal, currentRate, remainingTenureMonths);
-  const newEmi = calcEmi(currentPrincipal, newRate, remainingTenureMonths);
-  const currentTotalPayable = currentEmi * remainingTenureMonths;
-  const newTotalPayable = newEmi * remainingTenureMonths;
-  const savings = currentTotalPayable - newTotalPayable;
-  const fees = processingFee ?? 0;
-  const netSavings = savings - fees;
-  const monthlySavings = currentEmi - newEmi;
-  const breakEvenMonths = fees > 0 && monthlySavings > 0 ? Math.ceil(fees / monthlySavings) : 0;
-
-  res.json(
-    CalculateBalanceTransferResponse.parse({
-      currentEmi: Math.round(currentEmi * 100) / 100,
-      newEmi: Math.round(newEmi * 100) / 100,
-      currentTotalPayable: Math.round(currentTotalPayable * 100) / 100,
-      newTotalPayable: Math.round(newTotalPayable * 100) / 100,
-      savings: Math.round(savings * 100) / 100,
-      netSavingsAfterFees: Math.round(netSavings * 100) / 100,
-      breakEvenMonths,
-      worthTransferring: netSavings > 0,
-    })
-  );
-});
 
 export default router;

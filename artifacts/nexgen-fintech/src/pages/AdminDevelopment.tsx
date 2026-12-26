@@ -494,7 +494,6 @@ function EndpointCard({
             )}
             <Button
               size="sm"
-              className="bg-cyan-600 hover:bg-cyan-700 text-white"
               onClick={() => save()}
               disabled={saving || !dirty}
               data-testid={`button-save-${config.key}`}
@@ -635,7 +634,7 @@ export default function AdminDevelopment() {
             </div>
           </div>
 
-          <Button className="bg-cyan-600 hover:bg-cyan-700 text-white" onClick={() => setCreateOpen(true)} data-testid="button-add-endpoint">
+          <Button onClick={() => setCreateOpen(true)} data-testid="button-add-endpoint">
             <Plus className="w-4 h-4 mr-2" /> Add Endpoint
           </Button>
         </div>
@@ -835,7 +834,7 @@ export default function AdminDevelopment() {
 
               <DialogFooter className="pt-2">
                 <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
-                <Button type="submit" className="bg-cyan-600 hover:bg-cyan-700 text-white" disabled={creating}>
+                <Button type="submit" disabled={creating}>
                   {creating && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                   Add Endpoint
                 </Button>

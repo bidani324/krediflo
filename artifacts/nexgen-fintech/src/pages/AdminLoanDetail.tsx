@@ -1,3 +1,7 @@
+import { STATUS_COLORS, formatLoanAmount } from "@/lib/loan-display";
+import { type DocRecord, type UploadRecord, UPLOAD_LABELS, formatFileSize } from "@/lib/loan-documents";
+import { useDocumentDownloads } from "@/hooks/use-document-downloads";
+import { useBankVerification } from "@/hooks/use-bank-verification";
 import { useState, useRef } from "react";
 import { useParams, Link } from "wouter";
 import { motion } from "framer-motion";
@@ -16,49 +20,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import {
-  ArrowLeft, Download, RefreshCw, CheckCircle2, XCircle, Clock,
-  Loader2, User, FileText, Shield, Building2, CreditCard, Banknote,
+  ArrowLeft, Download, RefreshCw, CheckCircle2,
+  Loader2, User, FileText, Shield, Building2, CreditCard,
   ChevronDown, ChevronUp, Phone, Mail, MapPin, Calendar, Hash,
   Paperclip, Trash2, Upload, ExternalLink, Landmark, Info, BarChart2,
 } from "lucide-react";
 import { BankStatementAnalyser } from "@/components/BankStatementAnalyser";
 import { BankAnalysisReport, isBankAnalysis, type BankAnalysis } from "@/components/BankAnalysisReport";
-import { openSafeExternalUrl } from "@/lib/utils";
+import { maskPan, openSafeExternalUrl } from "@/lib/utils";
 import { format } from "date-fns";
-
-const STATUS_COLORS: Record<string, string> = {
-  draft: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  submitted: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
-  docs_procured: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400",
-  under_review: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
-  sent_to_bank: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400",
-  approved: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400",
-  rejected: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-};
-
-const DOC_TYPE_ICONS: Record<string, React.ElementType> = {
-  cibil_report: CreditCard,
-  pan_verification: Shield,
-  mca_data: Building2,
-  bank_statement: Banknote,
-  form_16: FileText,
-  itr: FileText,
-};
-
-const DOC_TYPE_LABELS: Record<string, string> = {
-  cibil_report: "CIBIL Report",
-  pan_verification: "PAN Comprehensive",
-  mca_data: "MCA Company Docs",
-  bank_statement: "Bank Statement",
-  form_16: "Form 16",
-  itr: "ITR",
-};
-
-function formatCurrency(val: number) {
-  if (val >= 10000000) return `₹${(val / 10000000).toFixed(2)}Cr`;
-  if (val >= 100000) return `₹${(val / 100000).toFixed(2)}L`;
-  return `₹${val.toLocaleString("en-IN")}`;
-}
 
 function resolveAddress(addr: any): string | undefined {
   if (!addr) return undefined;
@@ -69,31 +39,6 @@ function resolveAddress(addr: any): string | undefined {
     return (addr.full || joined) || undefined;
   }
   return undefined;
-}
-
-function stringifyValue(val: any): string | undefined {
-  if (val == null) return undefined;
-  if (typeof val === "string") return val || undefined;
-  if (typeof val === "number" || typeof val === "boolean") return String(val);
-  if (typeof val === "object") return resolveAddress(val) ?? JSON.stringify(val);
-  return undefined;
-}
-
-function DocStatusBadge({ status }: { status: string }) {
-  const classes =
-    status === "fetched" ? "border-cyan-300 text-cyan-700" :
-    status === "fetching" ? "border-blue-300 text-blue-700" :
-    status === "failed" ? "border-red-300 text-red-700" :
-    "border-border text-muted-foreground";
-  return (
-    <Badge variant="outline" className={`text-xs capitalize ${classes}`}>
-      {status === "fetching" && <Loader2 className="w-3 h-3 mr-1 animate-spin inline" />}
-      {status === "fetched" ? <CheckCircle2 className="w-3 h-3 mr-1 inline" /> :
-       status === "failed" ? <XCircle className="w-3 h-3 mr-1 inline" /> :
-       status === "pending" ? <Clock className="w-3 h-3 mr-1 inline" /> : null}
-      {status}
-    </Badge>
-  );
 }
 
 function VerificationDetail({ data, docType }: { data: any; docType: string }) {
@@ -227,104 +172,6 @@ function VerificationDetail({ data, docType }: { data: any; docType: string }) {
   return null;
 }
 
-interface DocRecord {
-  id: number;
-  applicantId: number;
-  docType: string;
-  status: string;
-  data: any;
-  fileName: string | null;
-  hasFile: boolean;
-  fetchedAt: string | null;
-}
-
-interface UploadRecord {
-  id: number;
-  loanId: number;
-  docLabel: string;
-  fileName: string;
-  mimeType: string;
-  fileSize: number;
-  uploadedByUserId: number | null;
-  uploadedAt: string;
-}
-
-const UPLOAD_LABELS = [
-  "Bank Statement", "Property Papers", "IT Returns", "Salary Slips",
-  "Form 16", "Balance Sheet", "P&L Statement", "Photograph",
-  "NOC / No Objection Certificate", "Sanction Letter", "Other",
-];
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function DocumentRow({ doc, onDownload }: { doc: DocRecord; onDownload: (id: number, name: string) => void }) {
-  const [expanded, setExpanded] = useState(false);
-  const Icon = DOC_TYPE_ICONS[doc.docType] ?? FileText;
-  const label = DOC_TYPE_LABELS[doc.docType] ?? doc.docType;
-
-  return (
-    <div className="border border-border/50 rounded-xl overflow-hidden">
-      <div className="flex items-center gap-3 p-3 bg-card">
-        <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-          <Icon className="w-4 h-4" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium">{label}</p>
-          {doc.fetchedAt && (
-            <p className="text-xs text-muted-foreground">
-              {format(new Date(doc.fetchedAt), "dd MMM yyyy, HH:mm")}
-            </p>
-          )}
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <DocStatusBadge status={doc.status} />
-          {doc.status === "fetched" && doc.hasFile && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 text-xs gap-1 border-cyan-200 text-cyan-700 hover:bg-cyan-50"
-              onClick={() => onDownload(doc.id, doc.fileName ?? `${doc.docType}.pdf`)}
-            >
-              <Download className="w-3 h-3" />
-              {doc.fileName?.endsWith(".zip") ? "ZIP" : "PDF"}
-            </Button>
-          )}
-          {doc.status === "fetched" && !doc.hasFile && (doc.data?.pdfLink ?? doc.data?.credit_report_link ?? doc.data?.report_link) && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 text-xs gap-1 border-cyan-200 text-cyan-700 hover:bg-cyan-50"
-              onClick={() => openSafeExternalUrl(doc.data.pdfLink ?? doc.data.credit_report_link ?? doc.data.report_link)}
-            >
-              <ExternalLink className="w-3 h-3" />
-              Open
-            </Button>
-          )}
-          {doc.status === "fetched" && doc.data && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 text-xs gap-1 px-2"
-              onClick={() => setExpanded((p) => !p)}
-            >
-              {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </Button>
-          )}
-        </div>
-      </div>
-      {expanded && doc.data && (
-        <div className="px-3 pb-3">
-          <VerificationDetail data={doc.data} docType={doc.docType} />
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function AdminLoanDetail() {
   const { loanId } = useParams<{ loanId: string }>();
   const id = parseInt(loanId!, 10);
@@ -332,9 +179,6 @@ export default function AdminLoanDetail() {
   const { toast } = useToast();
   const [fetching, setFetching] = useState<Record<string, boolean>>({});
   const [cinInputs, setCinInputs] = useState<Record<number, string>>({});
-  const [aaStage, setAaStage] = useState<Record<number, "idle" | "consent" | "fetching" | "done">>({});
-  const [commCibilFetching, setCommCibilFetching] = useState<Record<number, boolean>>({});
-  const [commCibilBusinessName, setCommCibilBusinessName] = useState<Record<number, string>>({});
   const [uploadLabel, setUploadLabel] = useState("Bank Statement");
   const [uploading, setUploading] = useState(false);
   const [deletingUpload, setDeletingUpload] = useState<number | null>(null);
@@ -354,174 +198,25 @@ export default function AdminLoanDetail() {
     },
   });
 
-  async function downloadFile(url: string, fileName: string) {
-    try {
-      const resp = await fetch(url, { credentials: "include" });
-      if (!resp.ok) {
-        let errMsg = `Server error ${resp.status}`;
-        try { const j = await resp.json(); errMsg = j?.error ?? errMsg; } catch { /* ignore */ }
-        toast({ title: "Download failed", description: errMsg, variant: "destructive" });
-        return;
-      }
-      const blob = await resp.blob();
-      const objUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = objUrl;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(objUrl);
-    } catch {
-      toast({ title: "Download failed", description: "Network error — please try again.", variant: "destructive" });
-    }
-  }
+  const {
+    aaStage,
+    commCibilFetching,
+    commCibilBusinessName,
+    setCommCibilBusinessName,
+    handleAAInit,
+    handleAAFetchPdf,
+    handleAAFetchJson,
+    handleAARefresh,
+    handleCommCibil,
+  } = useBankVerification(refetch);
 
-  function handleDownload(docId: number, fileName: string) {
-    downloadFile(`/api/surepass/document/${docId}/download`, fileName);
-  }
-
-  function handleDownloadBankStatement(docId: number, fileName: string) {
-    downloadFile(`/api/finpass/document/${docId}/download`, fileName);
-  }
-
-  async function handleAAInit(applicantId: number) {
-    setAaStage((p) => ({ ...p, [applicantId]: "consent" }));
-    try {
-      const res = await fetch("/api/finpass/init", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicantId, consentType: "loan_underwriting" }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        toast({ title: "AA Init failed", description: data.error ?? "Could not initiate consent", variant: "destructive" });
-        setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-        return;
-      }
-      const { redirectUrl } = data;
-      toast({ title: "Consent link generated", description: "Share the link with the customer to approve bank data sharing." });
-      if (redirectUrl) openSafeExternalUrl(redirectUrl);
-      setTimeout(() => refetch(), 3000);
-    } catch {
-      toast({ title: "Network error", variant: "destructive" });
-      setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-    }
-  }
-
-  async function handleAAFetchPdf(applicantId: number) {
-    setAaStage((p) => ({ ...p, [applicantId]: "fetching" }));
-    try {
-      const res = await fetch("/api/finpass/fetch-pdf", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicantId }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        toast({ title: "Fetch failed", description: data.error ?? "Could not fetch bank statement", variant: "destructive" });
-        setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-        return;
-      }
-      toast({ title: "Bank statement fetch initiated", description: "PDF will appear shortly." });
-      setAaStage((p) => ({ ...p, [applicantId]: "done" }));
-      setTimeout(() => refetch(), 4000);
-      setTimeout(() => refetch(), 9000);
-    } catch {
-      toast({ title: "Network error", variant: "destructive" });
-      setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-    }
-  }
-
-  async function handleAAFetchJson(applicantId: number) {
-    setAaStage((p) => ({ ...p, [applicantId]: "fetching" }));
-    try {
-      const res = await fetch("/api/finpass/fetch-json", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicantId }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        toast({ title: "JSON fetch failed", description: data.error ?? "Could not fetch JSON report", variant: "destructive" });
-        setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-        return;
-      }
-      toast({ title: "JSON report fetch initiated", description: "Report will appear shortly." });
-      setAaStage((p) => ({ ...p, [applicantId]: "done" }));
-      setTimeout(() => refetch(), 4000);
-      setTimeout(() => refetch(), 9000);
-    } catch {
-      toast({ title: "Network error", variant: "destructive" });
-      setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-    }
-  }
-
-  async function handleAARefresh(applicantId: number) {
-    setAaStage((p) => ({ ...p, [applicantId]: "fetching" }));
-    try {
-      const res = await fetch("/api/finpass/refresh", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicantId }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        toast({ title: "Refresh failed", description: data.error ?? "Unknown error", variant: "destructive" });
-        setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-        return;
-      }
-      toast({ title: "Refresh initiated", description: "Updated statement will appear shortly." });
-      setAaStage((p) => ({ ...p, [applicantId]: "done" }));
-      setTimeout(() => refetch(), 4000);
-      setTimeout(() => refetch(), 9000);
-    } catch {
-      toast({ title: "Network error", variant: "destructive" });
-      setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-    }
-  }
-
-  function handleDownloadJson(docId: number, baseName?: string) {
-    const fileName = (baseName ?? "bank_statement").replace(/\.pdf$/i, "") + "_report.json";
-    downloadFile(`/api/finpass/document/${docId}/download-json`, fileName);
-  }
-
-  function handleDownloadBsaResult(docId: number, baseName?: string) {
-    const fileName = baseName?.endsWith(".xlsx") ? baseName : "Bank_Analysis.xlsx";
-    downloadFile(`/api/finpass/bsa/document/${docId}/download-result`, fileName);
-  }
-
-  async function handleCommCibil(applicantId: number, businessName?: string) {
-    setCommCibilFetching((p) => ({ ...p, [applicantId]: true }));
-    try {
-      const res = await fetch("/api/finpass/commercial-cibil", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicantId, businessName: businessName?.trim() || undefined }),
-      });
-      const result = await res.json();
-      if (result?.ok) {
-        toast({ title: "Commercial CIBIL requested", description: "Report will appear shortly." });
-        setTimeout(() => refetch(), 4000);
-        setTimeout(() => refetch(), 9000);
-      } else {
-        toast({ title: "Failed", description: result?.error ?? "Unknown error", variant: "destructive" });
-      }
-    } catch {
-      toast({ title: "Network error", variant: "destructive" });
-    } finally {
-      setCommCibilFetching((p) => ({ ...p, [applicantId]: false }));
-    }
-  }
-
-  function handleDownloadCommCibil(docId: number, fileName: string) {
-    downloadFile(`/api/finpass/commercial-cibil/${docId}/download`, fileName);
-  }
+  const {
+    handleDownload,
+    handleDownloadCommCibil,
+    handleDownloadBankStatement,
+    handleDownloadJson,
+    handleDownloadBsaResult,
+  } = useDocumentDownloads();
 
   async function handleFetch(applicantId: number, docType: "cibil_report" | "pan_verification" | "mca_data") {
     const key = `${applicantId}-${docType}`;
@@ -721,7 +416,7 @@ export default function AdminLoanDetail() {
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
               <div>
                 <p className="text-muted-foreground text-xs mb-0.5">Amount</p>
-                <p className="font-semibold">{formatCurrency(loan.loanAmount)}</p>
+                <p className="font-semibold">{formatLoanAmount(loan.loanAmount)}</p>
               </div>
               <div>
                 <p className="text-muted-foreground text-xs mb-0.5">Tenure</p>
@@ -736,7 +431,7 @@ export default function AdminLoanDetail() {
               {loan.annualIncome != null && (
                 <div>
                   <p className="text-muted-foreground text-xs mb-0.5">Annual Income</p>
-                  <p className="font-semibold">{formatCurrency(loan.annualIncome)}</p>
+                  <p className="font-semibold">{formatLoanAmount(loan.annualIncome)}</p>
                 </div>
               )}
               {loan.employmentType && (
@@ -754,7 +449,7 @@ export default function AdminLoanDetail() {
               {(loan as any).propertyValue && (
                 <div>
                   <p className="text-muted-foreground text-xs mb-0.5">Property Value</p>
-                  <p className="font-semibold">{formatCurrency((loan as any).propertyValue)}</p>
+                  <p className="font-semibold">{formatLoanAmount((loan as any).propertyValue)}</p>
                 </div>
               )}
               {(loan as any).propertyAddress && (
@@ -925,7 +620,7 @@ export default function AdminLoanDetail() {
                         <div>
                           <p className="text-xs text-muted-foreground">PAN Number</p>
                           <p className="font-medium font-mono tracking-widest">
-                            {applicant.pan}
+                            {maskPan(applicant.pan)}
                             {applicant.panVerified && (
                               <CheckCircle2 className="w-3.5 h-3.5 text-cyan-500 inline ml-2" />
                             )}
@@ -1194,7 +889,7 @@ export default function AdminLoanDetail() {
                                 <div className="flex flex-wrap gap-2">
                                   <Button
                                     size="sm"
-                                    className="h-9 gap-1.5 bg-cyan-600 hover:bg-cyan-700"
+                                    className="h-9 gap-1.5"
                                     disabled={isWorking}
                                     onClick={() => handleAAFetchPdf(applicant.id)}
                                   >
@@ -1386,7 +1081,7 @@ export default function AdminLoanDetail() {
                               {!isLoading ? (
                                 <Button
                                   size="sm"
-                                  className="self-end h-9 gap-1.5 bg-cyan-600 hover:bg-cyan-700 shrink-0"
+                                  className="self-end h-9 gap-1.5 shrink-0"
                                   onClick={() => handleFetch(applicant.id, "mca_data")}
                                 >
                                   <Building2 className="w-3.5 h-3.5" />

@@ -3,8 +3,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
-  Users, Search, Trash2, KeyRound, Pencil, ChevronDown, ChevronRight,
-  UserCheck, UserX, Download, FileText, Eye, X, Check, AlertTriangle, ShieldCheck,
+  Users, Search, Trash2, KeyRound, Pencil,
+  UserCheck, UserX, Download, FileText, AlertTriangle, ShieldCheck,
   UserPlus
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -299,7 +299,7 @@ function CreateAccountDialog({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close} disabled={mutation.isPending}>Cancel</Button>
-            <Button type="submit" className="bg-cyan-600 hover:bg-cyan-700 text-white" disabled={!canSubmit || mutation.isPending}>
+            <Button type="submit" disabled={!canSubmit || mutation.isPending}>
               {mutation.isPending ? "Creating…" : `Create ${isAdmin ? "Administrator" : "Customer"}`}
             </Button>
           </DialogFooter>
@@ -334,7 +334,9 @@ function UserRow({ user, onEdit, onDelete, onResetPwd, onViewSheet }: {
           </div>
         </div>
       </td>
-      <td className="py-3 px-4 text-sm font-mono text-muted-foreground">{user.pan}</td>
+      <td className="py-3 px-4 text-sm font-mono text-muted-foreground">
+        {maskPan(user.pan)}
+      </td>
       <td className="py-3 px-4">
         <Badge variant={user.isActive ? "default" : "secondary"} className={user.isActive ? "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400 border-cyan-200 hover:bg-cyan-100" : ""}>
           {user.isActive ? <><UserCheck className="w-3 h-3 mr-1" />Active</> : <><UserX className="w-3 h-3 mr-1" />Inactive</>}
@@ -427,7 +429,6 @@ function EditUserDialog({ user, open, onClose }: { user: User | null; open: bool
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button
-            className="bg-cyan-600 hover:bg-cyan-700 text-white"
             disabled={mutation.isPending}
             onClick={() => mutation.mutate({ ...form, pan: (form.pan ?? user.pan)?.toUpperCase() })}
           >
@@ -484,7 +485,6 @@ function ResetPasswordDialog({ user, open, onClose }: { user: User | null; open:
         <DialogFooter>
           <Button variant="outline" onClick={() => { setPwd(""); setConfirm(""); onClose(); }}>Cancel</Button>
           <Button
-            className="bg-cyan-600 hover:bg-cyan-700 text-white"
             disabled={mutation.isPending || pwd.length < 8 || pwd !== confirm}
             onClick={() => mutation.mutate()}
           >
@@ -561,7 +561,7 @@ function DetailSheetModal({ user, open, onClose }: { user: User | null; open: bo
               <FileText className="w-4 h-4 text-cyan-600" />
               Detail Sheet — {user.firstName} {user.lastName}
             </DialogTitle>
-            <Button size="sm" className="bg-cyan-600 hover:bg-cyan-700 text-white gap-2" onClick={handleDownload}>
+            <Button size="sm" className="gap-2" onClick={handleDownload}>
               <Download className="w-3.5 h-3.5" /> Download Excel
             </Button>
           </div>
@@ -699,7 +699,7 @@ export default function AdminUsers() {
           <div className="flex gap-3">
             <Button
               size="sm"
-              className="bg-cyan-600 hover:bg-cyan-700 text-white gap-2"
+              className="gap-2"
               onClick={() => {
                 setCreateAccountType("customer");
                 setCreateAccountOpen(true);

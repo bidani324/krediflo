@@ -1,7 +1,8 @@
+import { ProductHero } from "./products/ProductHero";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link } from "wouter";
-import { User, ArrowRight, Zap, CheckCircle2, CreditCard, Database, Clock } from "lucide-react";
+import { ArrowRight, CheckCircle2, CreditCard, Database } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -46,105 +47,21 @@ export default function PersonalLoanPage() {
   const calculateEmi = useCalculateEmi();
 
   return (
-    <div className="flex flex-col w-full pb-20">
+    <div className="loan-product flex flex-col w-full">
       <SeoHead
         title="Personal Loan — Starting 10.50% p.a."
         description="Digital personal loans with instant eligibility estimation (zero CIBIL impact), Account Aggregator verification, EMI calculator, and transparent APR disclosures."
         path="/personal-loan"
       />
 
-      {/* ── Hero ─────────────────────────────────────────────────────────────── */}
-      <section className="relative w-full bg-[#030d1a] py-24 lg:py-36 overflow-hidden">
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage:
-              "radial-gradient(ellipse 60% 50% at 20% 25%, rgba(14,165,233,0.16), transparent 60%), radial-gradient(ellipse 50% 45% at 80% 70%, rgba(56,189,248,0.14), transparent 60%)",
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-br from-cyan-900/25 via-transparent to-slate-900/60" />
-        <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-[#030d1a] to-transparent" />
+      <ProductHero product="personal" />
 
-        <div className="container mx-auto px-4 relative z-10">
-          <div className="max-w-3xl">
-            <motion.div
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-medium mb-6"
-            >
-              <User className="w-3 h-3" /> Personal Loan — Starting 10.50% p.a.
-            </motion.div>
-
-            <motion.h1
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.06 }}
-              className="text-4xl md:text-6xl font-bold text-white leading-tight tracking-tight mb-6"
-            >
-              Sanctioned in Minutes,{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400">
-                Not Days.
-              </span>
-            </motion.h1>
-
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.12 }}
-              className="text-lg text-slate-300 mb-8 max-w-2xl"
-            >
-              API-driven eligibility in seconds. CIBIL score verified with consent. Account Aggregator
-              replaces bank statement uploads. Minimal paperwork, faster decisions.
-            </motion.p>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="flex flex-wrap gap-4"
-            >
-              <Link href="/apply">
-                <Button size="lg" className="h-13 px-8 bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-bold gap-2 shadow-lg shadow-cyan-500/25 border-0">
-                  <Zap className="w-5 h-5" /> Sync &amp; Go — Apply Now
-                </Button>
-              </Link>
-              <a href="#eligibility-engine">
-                <Button size="lg" variant="outline" className="h-13 px-8 border-slate-600 text-slate-200 hover:bg-slate-800">
-                  Check Eligibility ↓
-                </Button>
-              </a>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.4 }}
-              className="mt-12 flex flex-wrap gap-8"
-            >
-              {[
-                { v: "10.5%",  l: "Starting p.a."  },
-                { v: "₹40L",   l: "Max Loan"       },
-                { v: "60 sec", l: "Eligibility"    },
-                { v: "Zero",   l: "Doc Uploads"    },
-              ].map(({ v, l }) => (
-                <div key={l}>
-                  <p className="text-xl font-bold text-cyan-400">{v}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">{l}</p>
-                </div>
-              ))}
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── API Status (MCA omitted for individual personal loans) ────────────── */}
       <ApiStatusBar showMca={false} />
 
-      {/* ── Sync & Go 3-step flow ────────────────────────────────────────────── */}
-      <section className="py-24 bg-[#040f1f]">
+      <section className="py-16 md:py-20 product-inverse">
         <div className="container mx-auto px-4">
           <div className="text-center mb-14">
-            <p className="text-[10px] font-semibold tracking-widest uppercase text-cyan-400 mb-3">Sync &amp; Go Flow</p>
+            <p className="text-xs font-semibold tracking-widest uppercase text-primary mb-3">Sync &amp; Go Flow</p>
             <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
               From Intent to Offer in 3 Steps
             </h2>
@@ -166,10 +83,10 @@ export default function PersonalLoanPage() {
                 {i < SYNC_STEPS.length - 1 && (
                   <div className="hidden md:block absolute top-14 right-0 w-full h-px bg-gradient-to-r from-cyan-500/30 to-transparent translate-x-1/2 z-0" />
                 )}
-                <div className={`relative z-10 w-12 h-12 rounded-xl border flex items-center justify-center mb-5 ${step.color === "cyan" ? "bg-cyan-500/10 border-cyan-500/30" : "bg-amber-500/10 border-amber-500/30"}`}>
-                  <step.icon className={`w-5 h-5 ${step.color === "cyan" ? "text-cyan-400" : "text-amber-400"}`} />
+                <div className={`relative z-10 w-12 h-12 rounded-xl border flex items-center justify-center mb-5 ${step.color === "cyan" ? "bg-primary/10 border-primary/20" : "bg-amber-500/10 border-amber-500/30"}`}>
+                  <step.icon className={`w-5 h-5 ${step.color === "cyan" ? "text-primary" : "text-amber-400"}`} />
                 </div>
-                <p className={`text-[10px] font-bold uppercase tracking-widest mb-1 ${step.color === "cyan" ? "text-cyan-500" : "text-amber-500"}`}>
+                <p className={`text-xs font-bold uppercase tracking-widest mb-1 ${step.color === "cyan" ? "text-primary" : "text-amber-500"}`}>
                   Step {step.num} — {step.sub}
                 </p>
                 <h3 className="font-bold text-white text-lg mb-2">{step.title}</h3>
@@ -180,7 +97,7 @@ export default function PersonalLoanPage() {
 
           <div className="mt-10 text-center">
             <Link href="/apply">
-              <Button size="lg" className="bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-bold shadow-lg shadow-cyan-500/25 gap-2 border-0">
+              <Button size="lg" className="font-bold shadow-sm  gap-2">
                 Start Sync &amp; Go <ArrowRight className="w-5 h-5" />
               </Button>
             </Link>
@@ -188,11 +105,10 @@ export default function PersonalLoanPage() {
         </div>
       </section>
 
-      {/* ── EMI Calculator ───────────────────────────────────────────────────── */}
-      <section className="py-24 bg-background">
+      <section className="py-16 md:py-20 bg-background">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12">
-            <p className="text-[10px] font-semibold tracking-widest uppercase text-cyan-500 mb-3">Financial Tools</p>
+            <p className="section-label mb-3">Financial Tools</p>
             <h2 className="text-3xl md:text-4xl font-bold mb-4">Personal Loan EMI Calculator</h2>
             <p className="text-muted-foreground max-w-xl mx-auto">
               Calculate your exact monthly outgo before applying.
@@ -200,7 +116,7 @@ export default function PersonalLoanPage() {
           </div>
 
           <div className="max-w-xl mx-auto">
-            <Card className="shadow-xl border-border/60">
+            <Card className="shadow-sm border-border/60">
               <CardContent className="p-4 sm:p-8">
                 <div className="space-y-5">
                   <div>
@@ -225,7 +141,7 @@ export default function PersonalLoanPage() {
                   <div className="flex gap-2">
                     {[["12","12"], ["24","24"], ["36","36"], ["48","48"], ["60","60"]].map(([label, val]) => (
                       <button key={val} onClick={() => setTenure(val)}
-                        className={`flex-1 h-11 rounded-lg border text-xs font-semibold transition-all ${tenure === val ? "bg-cyan-500 text-slate-950 border-cyan-500" : "border-border text-muted-foreground hover:border-cyan-400"}`}>
+                        className={`flex-1 h-11 rounded-lg border text-xs font-semibold transition-all ${tenure === val ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary"}`}>
                         {label}m
                       </button>
                     ))}
@@ -234,7 +150,7 @@ export default function PersonalLoanPage() {
                   <Button
                     onClick={() => calculateEmi.mutate({ data: { principal: Number(principal), interestRate: Number(rate), tenureMonths: Number(tenure) } })}
                     disabled={calculateEmi.isPending}
-                    className="w-full h-11 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold border-0"
+                    className="w-full h-11 font-bold"
                   >
                     {calculateEmi.isPending ? "Calculating…" : "Calculate EMI"}
                   </Button>
@@ -242,9 +158,9 @@ export default function PersonalLoanPage() {
                   {calculateEmi.data && (
                     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
                       className="grid grid-cols-2 gap-3">
-                      <div className="p-4 rounded-xl bg-cyan-50 dark:bg-cyan-900/20 border border-cyan-200 dark:border-cyan-800 text-center">
+                      <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 text-center">
                         <p className="text-xs text-muted-foreground mb-1">Monthly EMI</p>
-                        <p className="text-2xl font-bold text-cyan-700 dark:text-cyan-400 font-mono">
+                        <p className="text-2xl font-bold text-primary font-mono">
                           ₹{calculateEmi.data.emi.toLocaleString("en-IN")}
                         </p>
                       </div>
@@ -263,17 +179,13 @@ export default function PersonalLoanPage() {
         </div>
       </section>
 
-      {/* ── Eligibility Meter ────────────────────────────────────────────────── */}
       <EligibilityMeter type="personal" />
 
-      {/* ── APR / Key Facts & FAQs ───────────────────────────────────────────── */}
       <AprDisclosureCard spec={PRODUCT_APR_SPECS.personal} productName="Personal Loan" />
       <FaqSection items={PRODUCT_FAQS.personal} title="Personal Loan FAQs" />
 
-      {/* ── Document Checklist ───────────────────────────────────────────────── */}
       <DocChecklist type="personal" />
 
-      {/* ── CTA ──────────────────────────────────────────────────────────────── */}
       <SyncProfileCTA
         heading="Pre-Eligibility in Minutes. Sanction in ~48 Hours."
         sub="No branch visits, minimal paperwork. Start with a zero-impact estimate before consenting."

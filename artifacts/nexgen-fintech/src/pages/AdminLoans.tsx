@@ -1,3 +1,4 @@
+import { STATUS_COLORS, formatLoanAmount } from "@/lib/loan-display";
 import { useState } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
@@ -10,28 +11,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Search, Plus, ArrowRight, Users } from "lucide-react";
 import { format } from "date-fns";
 
-const STATUS_COLORS: Record<string, string> = {
-  draft: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  submitted: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
-  docs_procured: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400",
-  under_review: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
-  sent_to_bank: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400",
-  approved: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400",
-  rejected: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-};
-
 const LOAN_TYPE_LABELS: Record<string, string> = {
   lap: "LAP",
   home: "Home Loan",
   personal: "Personal Loan",
   business: "Business Loan",
 };
-
-function formatCurrency(val: number) {
-  if (val >= 10000000) return `₹${(val / 10000000).toFixed(2)}Cr`;
-  if (val >= 100000) return `₹${(val / 100000).toFixed(2)}L`;
-  return `₹${val.toLocaleString("en-IN")}`;
-}
 
 export default function AdminLoans() {
   const [search, setSearch] = useState("");
@@ -57,7 +42,7 @@ export default function AdminLoans() {
             <p className="text-sm text-muted-foreground">All loan applications — {data?.total ?? 0} total</p>
           </div>
           <Link href="/admin/create">
-            <Button className="bg-cyan-600 hover:bg-cyan-700 text-white" data-testid="button-create-loan">
+            <Button data-testid="button-create-loan">
               <Plus className="w-4 h-4 mr-2" /> New Application
             </Button>
           </Link>
@@ -138,7 +123,7 @@ export default function AdminLoans() {
                             </p>
                           )}
                           <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
-                            <span className="font-medium text-slate-700 dark:text-slate-300">{formatCurrency(loan.loanAmount)}</span>
+                            <span className="font-medium text-slate-700 dark:text-slate-300">{formatLoanAmount(loan.loanAmount)}</span>
                             <span>{loan.tenure} months</span>
                             <span>{loan.applicants.length} applicant{loan.applicants.length !== 1 ? "s" : ""}</span>
                             <span>{format(new Date(loan.createdAt), "dd MMM yyyy")}</span>

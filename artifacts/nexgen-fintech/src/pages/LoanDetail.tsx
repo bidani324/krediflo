@@ -1,3 +1,6 @@
+import { type DocRecord, type UploadRecord, UPLOAD_LABELS, formatFileSize } from "@/lib/loan-documents";
+import { useDocumentDownloads } from "@/hooks/use-document-downloads";
+import { useBankVerification } from "@/hooks/use-bank-verification";
 import { useState, useRef } from "react";
 import { useGetLoan, getGetLoanQueryKey } from "@workspace/api-client-react";
 import { useParams, Link } from "wouter";
@@ -5,7 +8,7 @@ import { format } from "date-fns";
 import {
   ArrowLeft, FileText, CheckCircle2, XCircle, Loader2, Download,
   RefreshCw, CreditCard, Building2, ChevronDown, ChevronUp,
-  User, Calendar, Home, Phone, Paperclip, Trash2, Upload as UploadIcon,
+  User, Calendar, Phone, Paperclip, Trash2, Upload as UploadIcon,
   ExternalLink, Mail, Users, MapPin, Hash, Shield, Info, Landmark, BarChart2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,48 +28,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { openSafeExternalUrl } from "@/lib/utils";
 
 type DocType = "cibil_report" | "pan_verification" | "mca_data";
-
-interface DocRecord {
-  id: number;
-  applicantId: number;
-  docType: string;
-  status: string;
-  data: any;
-  fileName: string | null;
-  hasFile: boolean;
-  fetchedAt: string | null;
-}
-
-interface UploadRecord {
-  id: number;
-  loanId: number;
-  docLabel: string;
-  fileName: string;
-  mimeType: string;
-  fileSize: number;
-  uploadedByUserId: number | null;
-  uploadedAt: string;
-}
-
-const UPLOAD_LABELS = [
-  "Bank Statement",
-  "Property Papers",
-  "IT Returns",
-  "Salary Slips",
-  "Form 16",
-  "Balance Sheet",
-  "P&L Statement",
-  "Photograph",
-  "NOC / No Objection Certificate",
-  "Sanction Letter",
-  "Other",
-];
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 async function callSurepass(url: string, body: object) {
   const res = await fetch(url, {
@@ -278,10 +239,6 @@ export default function LoanDetail() {
   const { user } = useAuth();
   const [fetching, setFetching] = useState<Record<string, boolean>>({});
   const [cinInputs, setCinInputs] = useState<Record<number, string>>({});
-  // FINpass AA stage state — keyed by applicantId
-  const [aaStage, setAaStage] = useState<Record<number, "idle" | "consent" | "fetching" | "done">>({});
-  const [commCibilFetching, setCommCibilFetching] = useState<Record<number, boolean>>({});
-  const [commCibilBusinessName, setCommCibilBusinessName] = useState<Record<number, string>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [uploadLabel, setUploadLabel] = useState("Bank Statement");
   const [uploading, setUploading] = useState(false);
@@ -291,6 +248,26 @@ export default function LoanDetail() {
   const { data: loan, isLoading, refetch } = useGetLoan(loanId, {
     query: { queryKey: getGetLoanQueryKey(loanId), enabled: !!loanId, refetchInterval: 6000 },
   });
+
+  const {
+    aaStage,
+    commCibilFetching,
+    commCibilBusinessName,
+    setCommCibilBusinessName,
+    handleAAInit,
+    handleAAFetchPdf,
+    handleAAFetchJson,
+    handleAARefresh,
+    handleCommCibil,
+  } = useBankVerification(refetch);
+
+  const {
+    handleDownload,
+    handleDownloadCommCibil,
+    handleDownloadBankStatement,
+    handleDownloadJson,
+    handleDownloadBsaResult,
+  } = useDocumentDownloads();
 
   async function handleFetch(applicantId: number, docType: DocType) {
     const key = `${applicantId}-${docType}`;
@@ -322,175 +299,6 @@ export default function LoanDetail() {
     } finally {
       setFetching((p) => ({ ...p, [key]: false }));
     }
-  }
-
-  async function handleCommCibil(applicantId: number, businessName?: string) {
-    setCommCibilFetching((p) => ({ ...p, [applicantId]: true }));
-    try {
-      const res = await fetch("/api/finpass/commercial-cibil", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicantId, businessName: businessName?.trim() || undefined }),
-      });
-      const result = await res.json();
-      if (result?.ok) {
-        toast({ title: "Commercial CIBIL requested", description: "Report will appear shortly." });
-        setTimeout(() => refetch(), 4000);
-        setTimeout(() => refetch(), 9000);
-      } else {
-        toast({ title: "Failed", description: result?.error ?? "Unknown error", variant: "destructive" });
-      }
-    } catch {
-      toast({ title: "Network error", variant: "destructive" });
-    } finally {
-      setCommCibilFetching((p) => ({ ...p, [applicantId]: false }));
-    }
-  }
-
-  async function downloadFile(url: string, fileName: string) {
-    try {
-      const resp = await fetch(url, { credentials: "include" });
-      if (!resp.ok) {
-        let errMsg = `Server error ${resp.status}`;
-        try { const j = await resp.json(); errMsg = j?.error ?? errMsg; } catch { /* ignore */ }
-        toast({ title: "Download failed", description: errMsg, variant: "destructive" });
-        return;
-      }
-      const blob = await resp.blob();
-      const objUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = objUrl;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(objUrl);
-    } catch {
-      toast({ title: "Download failed", description: "Network error — please try again.", variant: "destructive" });
-    }
-  }
-
-  function handleDownloadCommCibil(docId: number, fileName: string) {
-    downloadFile(`/api/finpass/commercial-cibil/${docId}/download`, fileName);
-  }
-
-  function handleDownload(docId: number, fileName: string) {
-    downloadFile(`/api/surepass/document/${docId}/download`, fileName);
-  }
-
-  function handleDownloadBankStatement(docId: number, fileName: string) {
-    downloadFile(`/api/finpass/document/${docId}/download`, fileName);
-  }
-
-  async function handleAAInit(applicantId: number) {
-    setAaStage((p) => ({ ...p, [applicantId]: "consent" }));
-    try {
-      const res = await fetch("/api/finpass/init", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicantId, consentType: "loan_underwriting" }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        toast({ title: "AA Init failed", description: data.error ?? "Could not initiate consent", variant: "destructive" });
-        setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-        return;
-      }
-      const { redirectUrl } = data;
-      toast({ title: "Consent link generated", description: "Share the link with the customer to approve bank data sharing." });
-      if (redirectUrl) openSafeExternalUrl(redirectUrl);
-      setTimeout(() => refetch(), 3000);
-    } catch {
-      toast({ title: "Network error", variant: "destructive" });
-      setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-    }
-  }
-
-  async function handleAAFetchPdf(applicantId: number) {
-    setAaStage((p) => ({ ...p, [applicantId]: "fetching" }));
-    try {
-      const res = await fetch("/api/finpass/fetch-pdf", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicantId }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        toast({ title: "Fetch failed", description: data.error ?? "Could not fetch bank statement", variant: "destructive" });
-        setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-        return;
-      }
-      toast({ title: "Bank statement fetch initiated", description: "PDF will appear shortly." });
-      setAaStage((p) => ({ ...p, [applicantId]: "done" }));
-      setTimeout(() => refetch(), 4000);
-      setTimeout(() => refetch(), 9000);
-    } catch {
-      toast({ title: "Network error", variant: "destructive" });
-      setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-    }
-  }
-
-  async function handleAAFetchJson(applicantId: number) {
-    setAaStage((p) => ({ ...p, [applicantId]: "fetching" }));
-    try {
-      const res = await fetch("/api/finpass/fetch-json", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicantId }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        toast({ title: "JSON fetch failed", description: data.error ?? "Could not fetch JSON report", variant: "destructive" });
-        setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-        return;
-      }
-      toast({ title: "JSON report fetch initiated", description: "Report will appear shortly." });
-      setAaStage((p) => ({ ...p, [applicantId]: "done" }));
-      setTimeout(() => refetch(), 4000);
-      setTimeout(() => refetch(), 9000);
-    } catch {
-      toast({ title: "Network error", variant: "destructive" });
-      setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-    }
-  }
-
-  async function handleAARefresh(applicantId: number) {
-    setAaStage((p) => ({ ...p, [applicantId]: "fetching" }));
-    try {
-      const res = await fetch("/api/finpass/refresh", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicantId }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        toast({ title: "Refresh failed", description: data.error ?? "Unknown error", variant: "destructive" });
-        setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-        return;
-      }
-      toast({ title: "Refresh initiated", description: "Updated statement will appear shortly." });
-      setAaStage((p) => ({ ...p, [applicantId]: "done" }));
-      setTimeout(() => refetch(), 4000);
-      setTimeout(() => refetch(), 9000);
-    } catch {
-      toast({ title: "Network error", variant: "destructive" });
-      setAaStage((p) => ({ ...p, [applicantId]: "idle" }));
-    }
-  }
-
-  function handleDownloadJson(docId: number, baseName?: string) {
-    const fileName = (baseName ?? "bank_statement").replace(/\.pdf$/i, "") + "_report.json";
-    downloadFile(`/api/finpass/document/${docId}/download-json`, fileName);
-  }
-
-  function handleDownloadBsaResult(docId: number, baseName?: string) {
-    const fileName = baseName?.endsWith(".xlsx") ? baseName : "Bank_Analysis.xlsx";
-    downloadFile(`/api/finpass/bsa/document/${docId}/download-result`, fileName);
   }
 
   async function handleUploadFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -757,7 +565,7 @@ export default function LoanDetail() {
                       <CardTitle className="flex items-center gap-2">
                         {applicant.firstName} {applicant.lastName}
                         {applicant.applicantType === "primary" && (
-                          <Badge className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white">Primary</Badge>
+                          <Badge className="btn-flow ">Primary</Badge>
                         )}
                       </CardTitle>
                       <CardDescription className="mt-1">
@@ -1019,7 +827,7 @@ export default function LoanDetail() {
                             <div className="flex flex-wrap gap-2">
                               <Button
                                 size="sm"
-                                className="h-9 gap-1.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500"
+                                className="btn-flow h-9 gap-1.5"
                                 disabled={isWorking || !user}
                                 onClick={() => handleAAFetchPdf(applicant.id)}
                               >
@@ -1204,7 +1012,7 @@ export default function LoanDetail() {
                       </div>
                       <Button
                         size="sm"
-                        className="self-end h-11 gap-1.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500"
+                        className="btn-flow self-end h-11 gap-1.5"
                         disabled={fetching[`${applicant.id}-mca_data`] || !user}
                         onClick={() => handleFetch(applicant.id, "mca_data")}
                       >

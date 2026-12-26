@@ -1,3 +1,4 @@
+import { PageIntro } from "@/components/PageIntro";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Building2, ExternalLink, ArrowRight, ShieldCheck } from "lucide-react";
@@ -46,27 +47,20 @@ export default function LendingPartnersPage() {
         path="/lending-partners"
       />
 
-      <section className="bg-slate-950 py-16 border-b border-slate-800">
-        <div className="container mx-auto px-4 max-w-6xl space-y-4">
-          <Badge variant="outline" className="border-slate-700 bg-slate-900 text-cyan-300 gap-1.5">
-            <Building2 className="w-3.5 h-3.5" /> Regulated Lender Directory
-          </Badge>
-          <h1 className="text-3xl md:text-5xl font-bold text-white tracking-tight">
-            Lending Partners &amp; Indicative Rates
-          </h1>
-          <p className="text-slate-300 text-base md:text-lg max-w-2xl">
-            Representative terms across our core banks, HFCs, and NBFCs. Actual offers are issued solely by the
-            lending partner in their Key Fact Statement (KFS).
-          </p>
-        </div>
-      </section>
+      <PageIntro
+        icon={Building2}
+        size="directory"
+        label="Regulated lender directory"
+        title="Lending partners & indicative rates"
+        description="Compare typical terms at our partner banks, HFCs and NBFCs. Only the lender can issue a final offer in a Key Fact Statement (KFS)."
+      />
 
       <div className="container mx-auto px-4 max-w-6xl py-10 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <Tabs value={filter} onValueChange={(v) => setFilter(v as "all" | ProductKey)}>
-            <TabsList className="flex-wrap h-auto">
+            <TabsList className="flex-wrap h-auto gap-1">
               {FILTERS.map((f) => (
-                <TabsTrigger key={f.key} value={f.key}>
+                <TabsTrigger key={f.key} value={f.key} className="max-sm:px-2 max-sm:text-xs">
                   {f.label}
                 </TabsTrigger>
               ))}
@@ -76,7 +70,7 @@ export default function LendingPartnersPage() {
           <Tabs value={category} onValueChange={(v) => setCategory(v as "all" | "Bank" | "NBFC" | "HFC")}>
             <TabsList>
               {(["all", "Bank", "NBFC", "HFC"] as const).map((cat) => (
-                <TabsTrigger key={cat} value={cat}>
+                <TabsTrigger key={cat} value={cat} className="max-sm:px-2 max-sm:text-xs">
                   {cat === "all" ? "All Types" : cat}
                 </TabsTrigger>
               ))}

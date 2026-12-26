@@ -26,7 +26,7 @@ export default function NotFound() {
           </div>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <Link href="/">
-              <Button className="gap-1.5 bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 font-semibold border-0">
+              <Button className="btn-flow gap-1.5 font-semibold">
                 <Home className="w-4 h-4" /> Back to Home
               </Button>
             </Link>

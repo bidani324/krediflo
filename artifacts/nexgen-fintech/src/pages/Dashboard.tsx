@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { format } from "date-fns";
 import {
-  Plus, ArrowRight, FileCheck, CheckCircle2,
+  Plus, ArrowRight, FileCheck,
   CreditCard, Shield, Building2, Loader2, RefreshCw,
   ChevronDown, ChevronUp, User, Users,
 } from "lucide-react";
@@ -180,7 +180,7 @@ function ApplicantDocCard({ applicant, onRefresh }: {
         <Button
           size="sm"
           variant={cibilFetched ? "outline" : "default"}
-          className={`flex-1 min-w-[100px] text-xs h-11 ${!cibilFetched ? "bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white border-0" : ""}`}
+          className={`flex-1 min-w-[100px] text-xs h-11 ${!cibilFetched ? "btn-flow " : ""}`}
           onClick={fetchCibil}
           disabled={fetching.cibil}
         >
@@ -346,7 +346,7 @@ export default function Dashboard() {
           </p>
         </div>
         <Link href="/apply">
-          <Button className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white border-0">
+          <Button className="btn-flow ">
             <Plus className="w-4 h-4 mr-2" /> New Application
           </Button>
         </Link>
@@ -378,7 +378,7 @@ export default function Dashboard() {
               You haven't submitted any loan applications. Start one now — it takes under 2 minutes.
             </p>
             <Link href="/apply">
-              <Button className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white border-0">
+              <Button className="btn-flow ">
                 Start New Application
               </Button>
             </Link>

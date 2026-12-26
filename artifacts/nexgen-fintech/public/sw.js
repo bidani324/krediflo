@@ -6,7 +6,7 @@
  *   - Static assets       → Cache-first, network fallback + background update
  */
 
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const SHELL_CACHE   = `krediflo-shell-${CACHE_VERSION}`;
 const STATIC_CACHE  = `krediflo-static-${CACHE_VERSION}`;
 

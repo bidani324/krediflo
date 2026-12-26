@@ -24,7 +24,7 @@
 import { Router } from "express";
 import { db, loansTable } from "@workspace/db";
 import { documentsTable, applicantsTable } from "@workspace/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod/v4";
 import { requireAdmin, requireUserOrAdmin } from "../middleware/auth";
 import { assertApplicantAccess, assertDocumentAccess } from "../middleware/ownership";

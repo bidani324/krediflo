@@ -6,12 +6,11 @@ import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { ArrowRight, ArrowLeft, CheckCircle2, UserPlus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { maskPan } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useCreateLoan, CreateLoanBodyLoanType, CreateApplicantBodyApplicantType } from "@workspace/api-client-react";
 import { toast } from "sonner";
@@ -68,8 +67,6 @@ export default function Apply() {
     },
   });
 
-  const { formState: { errors } } = form;
-
   const nextStep = async () => {
     let isValid = false;
     if (currentStep === 0) {
@@ -120,19 +117,19 @@ export default function Apply() {
     <div className="container mx-auto px-4 py-12 max-w-4xl">
       <div className="mb-8">
         <h1 className="text-3xl font-bold mb-2">Loan Application</h1>
-        <p className="text-muted-foreground">Complete this 4-step wizard to apply for a new loan.</p>
+        <p className="text-muted-foreground">Step {currentStep + 1} of {steps.length} · {steps[currentStep].title}</p>
       </div>
 
-      <div className="flex justify-between items-center mb-8 relative">
-        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-muted -z-10 rounded-full overflow-hidden">
+      <div className="isolate flex justify-between items-center mb-8 relative">
+        <div className="absolute left-5 right-5 top-5 -translate-y-1/2 h-1 bg-muted -z-10 rounded-full overflow-hidden">
           <div 
-            className="h-full bg-cyan-600 transition-all duration-500 ease-in-out" 
+            className="h-full bg-primary transition-all duration-500 ease-in-out"
             style={{ width: `${(currentStep / (steps.length - 1)) * 100}%` }}
           />
         </div>
         {steps.map((step, index) => (
-          <div key={step.id} className="flex flex-col items-center">
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 font-semibold bg-background z-10 transition-colors ${index <= currentStep ? 'border-cyan-600 text-cyan-600' : 'border-muted text-muted-foreground'}`}>
+          <div key={step.id} aria-current={index === currentStep ? "step" : undefined} className="flex flex-col items-center">
+            <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 font-semibold z-10 transition-colors ${index <= currentStep ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground'}`}>
               {index < currentStep ? <CheckCircle2 className="w-6 h-6" /> : index + 1}
             </div>
             <span className="text-xs font-medium mt-2 hidden sm:block text-muted-foreground">
@@ -440,7 +437,7 @@ export default function Apply() {
                     Next <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 ) : (
-                  <Button type="submit" disabled={createLoan.isPending} className="h-11 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white">
+                  <Button type="submit" disabled={createLoan.isPending} className="btn-flow h-11">
                     {createLoan.isPending ? "Submitting..." : "Submit Application"}
                   </Button>
                 )}
